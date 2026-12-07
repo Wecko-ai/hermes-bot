@@ -63,4 +63,44 @@ describe('createStreamBatch', () => {
     batch.flush()
     expect(flushed).toEqual([])
   })
+
+  it('delivers 100% of buffered deltas synchronously on turn end when rAF is suspended in a hidden window', () => {
+    let nextId = 1
+    const pendingFrames = new Map<number, () => void>()
+    const schedule = vi.fn((cb: () => void) => {
+      const id = nextId++
+      pendingFrames.set(id, cb)
+      return id
+    })
+    const cancel = vi.fn((id: number) => {
+      pendingFrames.delete(id)
+    })
+
+    let streamingStore = ''
+    const delivered: string[] = []
+    const batch = createStreamBatch((chunk) => {
+      streamingStore += chunk
+      delivered.push(chunk)
+    }, { schedule, cancel })
+
+    // Simulate document.hidden === true: deltas arrive, rAF is scheduled, but frames never fire.
+    batch.push('First ')
+    batch.push('part, ')
+    batch.push('second part.')
+    expect(schedule).toHaveBeenCalledTimes(1)
+    expect(pendingFrames.size).toBe(1)
+    expect(streamingStore).toBe('')
+
+    // Turn ends (message.complete): flush() must cancel the suspended rAF and commit synchronously.
+    batch.flush()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(pendingFrames.size).toBe(0)
+    expect(streamingStore).toBe('First part, second part.')
+    expect(delivered).toEqual(['First part, second part.'])
+    expect(batch.pending()).toBe('')
+
+    // Even if a suspended callback were somehow invoked later, nothing duplicates.
+    for (const cb of pendingFrames.values()) cb()
+    expect(streamingStore).toBe('First part, second part.')
+  })
 })

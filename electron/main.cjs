@@ -63,6 +63,7 @@ let hermesTunnelProcess
 let vaultTunnelProcess
 let hermesTunnelRestart
 let mainWindow
+let serverReady = false
 let pendingSecondInstance = false
 // Who may turn the microphone on (dictation-gate.cjs).
 let dictationGate
@@ -280,7 +281,7 @@ function reportPushWindow() {
 
 function showMainWindow() {
   const win = mainWindow
-  if (!win || win.isDestroyed()) return false
+  if (!serverReady || !win || win.isDestroyed()) return false
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
@@ -293,6 +294,7 @@ function createWindowShell() {
     height: 920,
     minWidth: 860,
     minHeight: 600,
+    show: false,
     title: 'HermesBot',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#e9efec',
     titleBarStyle: 'hiddenInset',
@@ -504,8 +506,15 @@ if (!app.requestSingleInstanceLock()) {
     createWindowShell()
     performance.mark('window-ready')
     await serverPromise
+    serverReady = true
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.once('ready-to-show', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show()
+      })
+      await mainWindow.loadURL(ORIGIN)
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show()
+    }
     reportPushWindow()
-    if (mainWindow && !mainWindow.isDestroyed()) await mainWindow.loadURL(ORIGIN)
     performance.mark('window-loaded')
     const serverMs = Math.round(performance.measure('server', 'startup-start', 'server-ready').duration)
     const windowMs = Math.round(performance.measure('window', 'startup-start', 'window-ready').duration)
@@ -517,6 +526,7 @@ if (!app.requestSingleInstanceLock()) {
       showMainWindow()
     }
   }).catch((error) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy()
     console.error(error instanceof Error ? error.message : 'startup failed')
     dialog.showErrorBox('HermesBot', error instanceof Error ? error.message : 'startup failed')
     app.quit()

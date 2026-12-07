@@ -4442,14 +4442,7 @@ try {
   // (`subagent.roster`), then the open conversation's own reads (`process.list`, `subagent.list`) and events.
   await page.locator('[data-bot=nova]').click()
   await page.locator('[data-bot=nova].is-selected').waitFor({ timeout: 3_000 })
-  for (let waited = 0; waited < 3_000 && !(
-    backgroundCalls.some((c) => c.method === 'subagent.list' && c.params.profile === 'nova')
-    && backgroundCalls.some((c) => c.method === 'process.list' && c.params.profile === 'nova')
-  ); waited += 50) {
-    await delay(50)
-  }
-  await delay(50)
-  backgroundCalls.length = 0
+  const rosterStart = backgroundCalls.length
   subagentRosterByProfile.orion = [{ session_id: 'chat-orion', subagents: 1, background: 1 }, { session_id: 'cron-orion', subagents: 0, background: 1 }]
   liveStatusByProfile.orion = 'working'
   await page.locator('[data-bot=orion] .bot-row-status.is-working').waitFor({ timeout: 9_000 })
@@ -4461,7 +4454,7 @@ try {
   await page.locator('[data-bot=orion] .live-avatar.is-standby').waitFor({ timeout: 2_000 })
   if (await page.locator('[data-bot=orion] img.live-avatar-motion').count()) throw new Error('Un bot en veille ne doit pas être animé.')
   await page.locator('.working-strip').getByText('Tous les bots sont disponibles').waitFor({ timeout: 2_000 })
-  const rosterReads = backgroundCalls.filter((call) => call.method === 'subagent.roster')
+  const rosterReads = backgroundCalls.slice(rosterStart).filter((call) => call.method === 'subagent.roster')
   if (!rosterReads.some((call) => call.params.profile === 'orion') || rosterReads.some((call) => Object.keys(call.params).join() !== 'profile')) throw new Error(`subagent.roster : ${JSON.stringify(rosterReads)}`)
   // Working keeps the priority over standing by.
   liveStatusByProfile.orion = 'working'
@@ -4474,6 +4467,7 @@ try {
     { session_id: 'proc_old', command: 'ls', status: 'exited', exit_code: 0 },
   ]
   subagentListBySession['chat-orion'] = [{ subagent_id: 'sa-offres', parent_id: null, depth: 0, goal: 'Comparer les offres d’hébergement', delegation_id: 'd-1', model: 'claude-sonnet-5-5', started_at: Date.now() / 1000 - 75, status: 'running', tool_count: 3, last_tool: 'web_search', accepting_steer: true }]
+  const beforeOrionClick = backgroundCalls.length
   await page.locator('[data-bot=orion]').click()
   await page.locator('[data-bot=orion].is-selected').waitFor({ timeout: 3_000 })
   await page.locator('.chat-identity.is-standby .chat-status').getByText('En veille').waitFor({ timeout: 5_000 })
@@ -4482,7 +4476,14 @@ try {
   await panel.locator('.subagents-counts').getByText('1 en cours').waitFor({ timeout: 2_000 })
   await panel.locator('.subagents-counts').getByText('1 processus en arrière-plan').waitFor({ timeout: 2_000 })
   await panel.getByText('Dernier outil : Cherche sur le web').waitFor({ timeout: 5_000 })
-  for (const call of backgroundCalls.filter((item) => item.method === 'process.list' || item.method === 'subagent.list')) {
+  const firstOrionProc = backgroundCalls.findIndex((item, index) => index >= beforeOrionClick && item.method === 'process.list' && item.params.profile === 'orion')
+  const firstOrionSub = backgroundCalls.findIndex((item, index) => index >= beforeOrionClick && item.method === 'subagent.list' && item.params.profile === 'orion')
+  if (firstOrionProc < 0 || firstOrionSub < 0) throw new Error(`Missing orion background reads: ${JSON.stringify(backgroundCalls.slice(beforeOrionClick))}`)
+  const afterOrionOpen = Math.max(firstOrionProc, firstOrionSub) + 1
+  for (const call of backgroundCalls.slice(beforeOrionClick).filter((item) => (item.method === 'process.list' || item.method === 'subagent.list') && item.params.profile === 'orion')) {
+    if (JSON.stringify(call.params) !== JSON.stringify({ profile: 'orion', session_id: 'chat-orion' })) throw new Error(`${call.method} : ${JSON.stringify(call.params)}`)
+  }
+  for (const call of backgroundCalls.slice(afterOrionOpen).filter((item) => item.method === 'process.list' || item.method === 'subagent.list')) {
     if (JSON.stringify(call.params) !== JSON.stringify({ profile: 'orion', session_id: 'chat-orion' })) throw new Error(`${call.method} : ${JSON.stringify(call.params)}`)
   }
   if (await page.locator('.subagents-panel').getByText('npm run dev').count()) throw new Error('La commande d’un processus est affichée.')
