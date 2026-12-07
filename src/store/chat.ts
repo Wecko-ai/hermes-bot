@@ -255,6 +255,8 @@ export interface ChatState {
   usage: SessionUsage | null
   /** One Bot Chat per profile. Table mutated in place (never read for rendering): read it through the actions. */
   cache: Map<string, ChatCacheEntry>
+  /** Monotonic revision incremented on cache mutations so off-screen selectors stay memoized. */
+  cacheRevision: number
 
   setActiveChat: (chat: ActiveChat | null) => void
   setChatModel: (value: Updater<string>) => void
@@ -301,6 +303,7 @@ export const useChatStore = create<ChatState>()((set, get) => ({
   activity: '',
   usage: null,
   cache: new Map(),
+  cacheRevision: 0,
 
   setActiveChat: (activeChat) => set({ activeChat }),
   setChatModel: (value) => {
@@ -337,31 +340,47 @@ export const useChatStore = create<ChatState>()((set, get) => ({
       if (keep.has(key)) continue
       cache.delete(key)
     }
+    set((state) => ({ cacheRevision: state.cacheRevision + 1 }))
   },
   updateCachedChat: (profile, changes) => {
     const { cache } = get()
     const cached = cache.get(profile)
-    if (cached) cache.set(profile, { ...cached, chat: { ...cached.chat, ...changes } })
+    if (cached) {
+      cache.set(profile, { ...cached, chat: { ...cached.chat, ...changes } })
+      set((state) => ({ cacheRevision: state.cacheRevision + 1 }))
+    }
   },
   appendCachedMessage: (profile, message) => {
     const { cache } = get()
     const cached = cache.get(profile)
-    if (cached) cache.set(profile, { ...cached, messages: trimCachedMessages([...cached.messages, message]) })
+    if (cached) {
+      cache.set(profile, { ...cached, messages: trimCachedMessages([...cached.messages, message]) })
+      set((state) => ({ cacheRevision: state.cacheRevision + 1 }))
+    }
   },
   appendCachedNotes: (profile, notes) => {
     const { cache } = get()
     const cached = cache.get(profile)
-    if (cached) cache.set(profile, { ...cached, messages: trimCachedMessages([...cached.messages, ...freshNotes(cached.messages, notes)]) })
+    if (cached) {
+      cache.set(profile, { ...cached, messages: trimCachedMessages([...cached.messages, ...freshNotes(cached.messages, notes)]) })
+      set((state) => ({ cacheRevision: state.cacheRevision + 1 }))
+    }
   },
   markCachedFailed: (profile, messageId) => {
     const { cache } = get()
     const cached = cache.get(profile)
-    if (cached) cache.set(profile, { ...cached, messages: markMessageFailed(cached.messages, messageId) })
+    if (cached) {
+      cache.set(profile, { ...cached, messages: markMessageFailed(cached.messages, messageId) })
+      set((state) => ({ cacheRevision: state.cacheRevision + 1 }))
+    }
   },
   patchCachedMessage: (profile, messageId, changes) => {
     const { cache } = get()
     const cached = cache.get(profile)
-    if (cached) cache.set(profile, { ...cached, messages: cached.messages.map((item) => item.id === messageId ? { ...item, ...changes } : item) })
+    if (cached) {
+      cache.set(profile, { ...cached, messages: cached.messages.map((item) => item.id === messageId ? { ...item, ...changes } : item) })
+      set((state) => ({ cacheRevision: state.cacheRevision + 1 }))
+    }
   },
   stopAllCachedRuns: () => {
     const { cache, updateCachedChat } = get()
@@ -421,13 +440,14 @@ export const useChatStore = create<ChatState>()((set, get) => ({
       lastId: prev?.lastId,
       hasOlder: prev?.hasOlder,
     })
-    set({
+    set((state) => ({
       activeChat: synced.chat,
       chatModel: pickerModelForSession(pickerModel, synced.chat.model),
       running: synced.chat.running,
+      cacheRevision: state.cacheRevision + 1,
       ...(preserveLive ? {} : { messages: synced.messages }),
       ...(!synced.chat.running && resumed ? { streaming: '', streamKey: '', activity: '' } : {}),
-    })
+    }))
   },
 }))
 
@@ -435,6 +455,6 @@ export const useChatStore = create<ChatState>()((set, get) => ({
 export function resetChatStore() {
   useChatStore.setState({
     activeChat: null, chatModel: '', messages: [], routines: [], routinesLoading: false, chatLoading: true,
-    streaming: '', streamKey: '', running: false, activity: '', usage: null, cache: new Map(),
+    streaming: '', streamKey: '', running: false, activity: '', usage: null, cache: new Map(), cacheRevision: 0,
   })
 }

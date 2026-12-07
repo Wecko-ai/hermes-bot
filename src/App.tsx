@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, X } from 'lucide-react'
@@ -19,26 +19,31 @@ import { autoCompactionPoint, blocksSending, compactingTokens, evaluateGuard, li
 import { freshNotes, markMessageFailed, resolveSyncedMessages, withoutEchoedRows, useChatStore, useRequestsStore, useRosterStore, useSubagentsStore, useRoomStore, roomCancelId, clearRoomCancel, roomRenameEventId, clearRoomRename, roomDisbandCancelId, clearRoomDisband, type RoomSupport } from './store'
 import { createRoom, disbandRoom, listRooms, loadRoomCapabilities, renameRoom, roomActionErrorKey, roomCanDisband, roomCanRename, planRoomSend, readRoom, ROOM_LOG_STALLED, roomMethodMissing, roomPreview, roomSendNotAdmitted, sendRoomMessage, setRoomContext, stopRoom, validateRoomBots, type Room, type RoomCapabilities, type RoomDriverStatus, type RoomEvent } from './lib/rooms'
 import { gatewayContextPatch, roomRoutingMode, roomSendAllowed, setRoomRoutingMode, type RoomRoutingMode } from './lib/room-routing'
-import { teamFeedFromCaches } from './lib/team-feed'
-import { TeamView } from './components/TeamView'
-import { RoomRoutingDialog } from './components/RoomRoutingDialog'
+import { teamFeedFromCaches, type TeamExchange } from './lib/team-feed'
+import { createStreamBatch, type StreamBatch } from './lib/stream-batch'
+import { BACKGROUND_WORK_BACKOFF_MS, DRAFTS_POLL_MS, LIVE_STATUS_BACKOFF_MS, ROOM_LIST_BACKOFF_MS, ROSTER_POLL_MS, createPollingBackoff } from './lib/polling-backoff'
+import { lazyNamed } from './lib/lazy'
+const TeamView = lazyNamed(() => import('./components/TeamView'), 'TeamView')
+const RoomRoutingDialog = lazyNamed(() => import('./components/RoomRoutingDialog'), 'RoomRoutingDialog')
 import { chipModelLabel, compactNumber, modelLabel } from './lib/model'
-import { ModelPicker } from './components/ModelPicker'
+const ModelPicker = lazyNamed(() => import('./components/ModelPicker'), 'ModelPicker')
 import { demoChat, demoData, demoRoomDriver, demoRoomEvents, newDemoRoom, type DemoLanguage } from './lib/demo'
 import { Sidebar } from './components/Sidebar'
 import { ChatView } from './components/ChatView'
-import { EmailDraftsDock } from './components/EmailDraftCard'
+const EmailDraftsDock = lazyNamed(() => import('./components/EmailDraftCard'), 'EmailDraftsDock')
 import { countAttentionDrafts } from './lib/email-drafts'
-import { RoomView } from './components/RoomView'
-import { NewRoomDialog } from './components/NewRoomDialog'
-import { CommandPalette } from './components/CommandPalette'
-import { BOT_RAIL_TAB, DetailsPanel, type DetailsTabRequest } from './components/DetailsPanel'
+const RoomView = lazyNamed(() => import('./components/RoomView'), 'RoomView')
+const NewRoomDialog = lazyNamed(() => import('./components/NewRoomDialog'), 'NewRoomDialog')
+const CommandPalette = lazyNamed(() => import('./components/CommandPalette'), 'CommandPalette')
+const BOT_RAIL_TAB = 'bot'
+const DetailsPanel = lazyNamed(() => import('./components/DetailsPanel'), 'DetailsPanel')
+import type { DetailsTabRequest } from './components/DetailsPanel'
 import type { OpenDocument } from './components/DocumentView'
 import type { UsageDetails } from './components/UsageTab'
-import { Login } from './components/Login'
+const Login = lazyNamed(() => import('./components/Login'), 'Login')
 import { LoadingScreen } from './components/LoadingScreen'
-import { ServerRequestDialog } from './components/ServerRequestDialog'
-import { BrowserVaultDialog } from './components/BrowserVaultDialog'
+const ServerRequestDialog = lazyNamed(() => import('./components/ServerRequestDialog'), 'ServerRequestDialog')
+const BrowserVaultDialog = lazyNamed(() => import('./components/BrowserVaultDialog'), 'BrowserVaultDialog')
 import { respondBrowserVault, subscribeBrowserVaultRequests, takeUnseenNotices, type BrowserVaultNotice } from './lib/browser-vault'
 import { SSO_NAMES, ssoSteerText, type SsoProvider } from './lib/sso'
 import { requestContext } from './lib/request-context'
@@ -50,7 +55,7 @@ import { progressBubbleText, shouldRecordProgress } from './lib/progress'
 import { expandToolMessage, parseToolTranscript, transcriptStepLabel } from './lib/tool-transcript'
 import { serverApprovalPrompt } from './lib/approval'
 import { styledApiText, type TurnStyle } from './lib/turn-style'
-import { VoiceOverlay } from './components/VoiceOverlay'
+const VoiceOverlay = lazyNamed(() => import('./components/VoiceOverlay'), 'VoiceOverlay')
 import { VoiceSession } from './lib/voice-session'
 import { createSpeechEngine } from './lib/speech-engines'
 import { createDictationEngine } from './lib/dictation-engines'
@@ -60,11 +65,13 @@ import { pullSharedSettingsSoon, syncSharedSettings } from './lib/shared-setting
 import { botActionError, runBotAction, type BotAction } from './lib/bot-actions'
 import { createBot, createdBotEntry, loadProfileNames, withCreatedBot, type BotDraft } from './lib/bot-create'
 import { introduceDemoBot, kickOffNewBot, type FreshBot, type KickoffTurnSubmit } from './lib/bot-onboarding'
-import { NewBotDialog, NewBotRetry } from './components/NewBotDialog'
+const NewBotDialog = lazyNamed(() => import('./components/NewBotDialog'), 'NewBotDialog')
+const NewBotRetry = lazyNamed(() => import('./components/NewBotDialog'), 'NewBotRetry')
 import type { MediaRef } from './lib/media'
-import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
-import { BotEditDialog } from './components/BotEditDialog'
-import { ImportBotDialog } from './components/ImportBotDialog'
+const SettingsDialog = lazyNamed(() => import('./components/SettingsDialog'), 'SettingsDialog')
+import type { SettingsTab } from './components/SettingsDialog'
+const BotEditDialog = lazyNamed(() => import('./components/BotEditDialog'), 'BotEditDialog')
+const ImportBotDialog = lazyNamed(() => import('./components/ImportBotDialog'), 'ImportBotDialog')
 import { loadMemorySummary, memoryForTurn, sharedMemoryApiText } from './lib/shared-memory'
 import { i18n, resolveLanguage } from './i18n'
 import { dictationLanguageCode, getSettings, selectableModels, updateSettings, useSettings, type ThemeChoice } from './lib/settings'
@@ -105,19 +112,19 @@ const DEMO_ROOM_CAPABILITIES: RoomCapabilities = {
   protocol_version: 1, driver: true, persistent_process: true, authority_gateway_id: 'demo',
   features: [], methods: ['groups.capabilities', 'groups.list', 'groups.state', 'groups.log', 'groups.create', 'groups.send', 'groups.stop'], max_log_limit: 100,
 }
-const ROOM_LIST_MS = 10_000
+const e2eMs = (param: string, fallback: number) => {
+  const raw = Number(new URLSearchParams(location.search).get(param))
+  return Number.isFinite(raw) && raw >= 100 && raw <= 60_000 ? raw : fallback
+}
+const EMPTY_TEAM_ITEMS: TeamExchange[] = []
 const ROOM_POLL_MS = 2_000
 const MAX_OPEN_DOCUMENTS = 8
 /** Newest history rows read to find what started a finished turn. */
 const TURN_ENDS_HISTORY_LIMIT = 20
 const NO_SUBAGENTS: SubagentRow[] = []
 const NO_AGENT_PROCESSES: AgentProcess[] = []
-/** Reads the turns of every bot. Hermes Desktop re-reads its roster every 5 s. */
-const LIVE_STATUS_MS = 6_000
-/** Subagents and background processes, every profile. They outlast a turn by minutes: no need to read them as often. */
-const BACKGROUND_MS = 15_000
 /** The open conversation’s processes and children, only while something may still run (Hermes Desktop: 1 to 5 s). */
-const CHAT_BACKGROUND_MS = 5_000
+const CHAT_BACKGROUND_MS = e2eMs('e2e_chat_bg', 5_000)
 const BUSY = new Set(['working', 'thinking', 'waiting'])
 /** Tries at opening the chat of a bot just created, before saying Hermes needs a moment (about 9 s in all). */
 const NEW_BOT_OPEN_RETRIES = 3
@@ -184,6 +191,12 @@ export default function App() {
   const initializedRef = useRef(false)
   /** Off-screen streaming text, keyed by session id, used when a completion arrives with empty text. */
   const backgroundStreams = useRef(new Map<string, string>())
+  const streamBatchRef = useRef<StreamBatch | null>(null)
+  if (!streamBatchRef.current) {
+    streamBatchRef.current = createStreamBatch((chunk) => {
+      setStreaming((value) => value + chunk)
+    })
+  }
   /** Profiles with a send between the click and the last await. Checked before any await. */
   const sendsInFlight = useRef(new Set<string>())
   /** In-flight auto-routed turn metadata for routing log (no prompt stored). */
@@ -236,13 +249,12 @@ export default function App() {
   const routines = useChatStore((state) => state.routines)
   const routinesLoading = useChatStore((state) => state.routinesLoading)
   const chatLoading = useChatStore((state) => state.chatLoading)
-  const streaming = useChatStore((state) => state.streaming)
-  const streamKey = useChatStore((state) => state.streamKey)
   const running = useChatStore((state) => state.running)
   const activity = useChatStore((state) => state.activity)
   const usage = useChatStore((state) => state.usage)
   const { liveRuntime, applyRuntimeEvent, clearRuntime } = useLiveRuntime(activeChat?.profile, activeChat?.sessionId)
-  const chatCache = useChatStore((state) => state.cache)
+  const [teamOpen, setTeamOpen] = useState(false)
+  const cacheRevision = useChatStore((state) => (teamOpen ? state.cacheRevision : 0))
   const prompts = useRequestsStore((state) => state.prompts)
   const serverRequests = useRequestsStore((state) => state.serverRequests)
   const browserVaultRequests = useRequestsStore((state) => state.browserVaultRequests)
@@ -307,7 +319,6 @@ export default function App() {
   const dark = settings.theme === 'system' ? systemDark : settings.theme === 'dark'
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
   const [editBot, setEditBot] = useState<Bot | null>(null)
-  const [teamOpen, setTeamOpen] = useState(false)
   const [roomRoutingOpen, setRoomRoutingOpen] = useState(false)
   const [roomRoutingSaving, setRoomRoutingSaving] = useState(false)
   const [focusSignal, setFocusSignal] = useState(0)
@@ -543,6 +554,7 @@ export default function App() {
         if (useChatStore.getState().activeChat?.profile === current.profile) setUsageHeld(usageHeldRef.current.has(current.profile))
       }
       if (event.type === 'message.start') {
+        streamBatchRef.current?.clear()
         // `session.steer` and `session.interrupt` target this turn, not the previous one.
         if (event.execution_generation) setActiveChat({ ...current, executionGeneration: event.execution_generation })
         liveAnsweredRef.current.delete(current.profile)
@@ -562,8 +574,8 @@ export default function App() {
       if (event.type === 'message.delta') {
         const text = typeof payload.text === 'string' ? payload.text : ''
         if (text && !useChatStore.getState().streamKey) setStreamKey(`turn-tour-${Date.now()}`)
-        if (text) setStreaming((value) => value + text)
-        setRunning(true)
+        if (text) streamBatchRef.current?.push(text)
+        if (!useChatStore.getState().running) setRunning(true)
       }
       // Hermes switched to its own fallback model (rate limit, outage): the chip and the answer follow the real model.
       const hermesFallback = event.type === 'status.update' ? parseModelFallback(payload.text) : null
@@ -648,6 +660,7 @@ export default function App() {
             appendCachedMessage(current.profile, progress)
           })
         }
+        streamBatchRef.current?.clear()
         setStreaming('')
         if (current.sessionId) backgroundStreams.current.set(current.sessionId, '')
       }
@@ -736,7 +749,11 @@ export default function App() {
             if (status === 'complete') refreshChatUsage(current)
           }
         }
-        if (deferTurnEnd) return
+        if (deferTurnEnd) {
+          streamBatchRef.current?.clear()
+          return
+        }
+        streamBatchRef.current?.flush()
         const buffered = current.sessionId ? takeSessionStream(backgroundStreams.current, current.sessionId) : ''
         const finalText = completedText(payload.text, useChatStore.getState().streaming || buffered)
         const visibleText = withoutSilentMarkers(finalText)
@@ -795,7 +812,14 @@ export default function App() {
         if (event.execution_generation) setActiveChat({ ...current, executionGeneration: event.execution_generation, running: false })
       }
     })
-    const unsubscribeConnection = client.onConnection(setConnected)
+    const unsubscribeConnection = client.onConnection((ok) => {
+      if (!ok) streamBatchRef.current?.flush()
+      setConnected(ok)
+    })
+    const onStreamVisible = () => {
+      if (!document.hidden) streamBatchRef.current?.flush()
+    }
+    document.addEventListener('visibilitychange', onStreamVisible)
     const unsubscribeRequests = client.onServerRequest((request) => {
       const chat = useChatStore.getState().activeChat
       const generation = typeof request.params.execution_generation === 'number' ? request.params.execution_generation : chat?.executionGeneration ?? 0
@@ -812,7 +836,14 @@ export default function App() {
       }
       addServerRequest(request)
     })
-    return () => { unsubscribe(); unsubscribeConnection(); unsubscribeRequests(); client.close() }
+    return () => {
+      unsubscribe()
+      unsubscribeConnection()
+      unsubscribeRequests()
+      document.removeEventListener('visibilitychange', onStreamVisible)
+      streamBatchRef.current?.dispose()
+      client.close()
+    }
   }, [client])
 
   useEffect(() => {
@@ -1096,29 +1127,43 @@ export default function App() {
         })
         for (const slug of finished) markDone(slug)
       }).catch(() => { /* the connection is reported by the sidebar footer */ })
-    }, 30_000)
+    }, ROSTER_POLL_MS)
     return () => clearInterval(timer)
   }, [auth, client])
 
-  // Turns of each bot, profile by profile: a bot woken by another bot goes “Working” within
-  // a few seconds, without waiting for the roster re-read or for its chat to be opened. `sessions.changed`
-  // brings the next read forward. A hidden window keeps reading while a bot works, and on `sessions.changed`:
-  // that is how the end of a turn reaches the notifications while the app is in the background.
+  // Turns of each bot, profile by profile: fast (6 s) while any bot works or right after activity,
+  // `sessions.changed`, send or focus; backs off when all bots are idle (0 while hidden and idle).
   useEffect(() => {
     if (DEMO || auth !== 'ready') return
+    let disposed = false
     let busy = false
     let lastPoll = 0
-    const poll = (announced = false) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const backoff = createPollingBackoff(LIVE_STATUS_BACKOFF_MS)
+    const schedule = (delayMs = backoff.currentDelay()) => {
+      clearTimeout(timer)
+      if (disposed) return
       const bots = useRosterStore.getState().bots
-      if (busy || bots.length === 0 || !useRosterStore.getState().connected) return
+      if (document.hidden && !watchWhileHidden(bots)) return
+      timer = setTimeout(() => { void poll(false) }, delayMs)
+    }
+    const poll = (announced = false) => {
+      if (busy) return
+      const bots = useRosterStore.getState().bots
+      if (bots.length === 0 || !useRosterStore.getState().connected) {
+        schedule()
+        return
+      }
       if (document.hidden && !announced && !watchWhileHidden(bots)) return
       busy = true
       lastPoll = Date.now()
       loadLiveStatuses(client, useRosterStore.getState().bots.filter((bot) => bot.sessionId).map((bot) => bot.slug)).then(({ statuses, answered }) => {
+        let sawBusy = false
         for (const bot of useRosterStore.getState().bots) {
           if (!bot.sessionId || !answered.has(bot.slug)) continue
           const live = liveTurnStatus(statuses.get(bot.sessionId))
           const busyNow = bot.status === 'working' || bot.status === 'thinking'
+          if (live === 'working' || live === 'waiting') sawBusy = true
           if (live === 'working' && !busyNow) {
             // A new turn: the previous turn's audience flag must not decide this one.
             forgetTurn(bot.slug)
@@ -1131,49 +1176,127 @@ export default function App() {
             markDone(bot.slug)
           }
         }
-      }).finally(() => { busy = false })
+        if (sawBusy || useChatStore.getState().running || useRosterStore.getState().bots.some((bot) => BUSY.has(bot.status))) {
+          backoff.reset()
+        } else {
+          backoff.noteIdle()
+        }
+      }).finally(() => {
+        busy = false
+        schedule()
+      })
     }
-    const timer = setInterval(() => poll(), LIVE_STATUS_MS)
-    const unsubscribe = client.onEvent((event) => {
-      if (event.type === 'sessions.changed' && Date.now() - lastPoll > 2_000) poll(true)
+    const wake = (immediate = false) => {
+      const wasBackedOff = backoff.currentDelay() !== LIVE_STATUS_BACKOFF_MS[0]
+      backoff.reset()
+      if (immediate && Date.now() - lastPoll > 2_000) poll(true)
+      else if (wasBackedOff || timer === undefined) schedule()
+    }
+    schedule()
+    const unsubscribeEvents = client.onEvent((event) => {
+      if (event.type === 'sessions.changed') wake(true)
     })
-    return () => { clearInterval(timer); unsubscribe() }
+    const unsubscribeChat = useChatStore.subscribe((state, previous) => {
+      if (state.running && !previous.running) wake(false)
+    })
+    const unsubscribeRoster = useRosterStore.subscribe((state, previous) => {
+      if (state.bots === previous.bots) return
+      if (state.bots.some((bot) => BUSY.has(bot.status))) backoff.reset()
+    })
+    const onFocus = () => wake(true)
+    const onVisibility = () => { if (!document.hidden) wake(true) }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      unsubscribeEvents()
+      unsubscribeChat()
+      unsubscribeRoster()
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [auth, client])
 
-  // Standing by: no turn, but subagents or background processes still running. One `subagent.roster` per
-  // profile every 15 s, and one for a bot whose turn just ended: that is when work is left running.
+  // Standing by: no turn, but subagents or background processes still running. Fast (15 s) while any
+  // bot is active or has background work, backs off when idle, plus 1 s after a turn ends.
   useEffect(() => {
     if (DEMO || auth !== 'ready') return
+    let disposed = false
     let busy = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const backoff = createPollingBackoff(BACKGROUND_WORK_BACKOFF_MS)
+    const schedule = () => {
+      clearTimeout(timer)
+      if (disposed || document.hidden) return
+      timer = setTimeout(poll, backoff.currentDelay())
+    }
     const read = (profiles: string[]) => {
-      if (!useRosterStore.getState().connected) return Promise.resolve()
+      if (!useRosterStore.getState().connected) return Promise.resolve(false)
       return loadBackgroundWork(client, profiles).then(({ counts, answered }) => {
+        let active = false
         for (const slug of answered) {
           const next = counts.get(slug)
+          if (hasBackground(next)) active = true
           const bot = useRosterStore.getState().bots.find((item) => item.slug === slug)
           if (bot && !sameBackground(bot.background, next)) updateBot(slug, { background: hasBackground(next) ? next : undefined })
         }
+        return active
       })
     }
     const poll = () => {
-      const profiles = useRosterStore.getState().bots.map((bot) => bot.slug)
-      if (busy || document.hidden || profiles.length === 0 || !useRosterStore.getState().connected) return
+      if (busy) return
+      const bots = useRosterStore.getState().bots
+      const profiles = bots.map((bot) => bot.slug)
+      if (document.hidden || profiles.length === 0 || !useRosterStore.getState().connected) {
+        schedule()
+        return
+      }
       busy = true
-      read(profiles).finally(() => { busy = false })
+      read(profiles).then((active) => {
+        if (active || useRosterStore.getState().bots.some((bot) => BUSY.has(bot.status) || hasBackground(bot.background))) {
+          backoff.reset()
+        } else {
+          backoff.noteIdle()
+        }
+      }).finally(() => {
+        busy = false
+        schedule()
+      })
     }
     poll()
-    const timer = setInterval(poll, BACKGROUND_MS)
     const ended = new Map<string, ReturnType<typeof setTimeout>>()
     const unsubscribe = useRosterStore.subscribe((state, previous) => {
       if (state.bots === previous.bots) return
       const before = new Map(previous.bots.map((bot) => [bot.slug, bot.status]))
+      let woke = false
       for (const bot of state.bots) {
+        if (BUSY.has(bot.status) || hasBackground(bot.background)) woke = true
         if (!BUSY.has(before.get(bot.slug) ?? '') || BUSY.has(bot.status) || ended.has(bot.slug)) continue
         // A short delay: the children and processes the turn left behind are registered by then.
         ended.set(bot.slug, setTimeout(() => { ended.delete(bot.slug); void read([bot.slug]) }, 1_000))
       }
+      if (woke) {
+        const wasBackedOff = backoff.currentDelay() !== BACKGROUND_WORK_BACKOFF_MS[0]
+        backoff.reset()
+        if (wasBackedOff || timer === undefined) schedule()
+      }
     })
-    return () => { clearInterval(timer); unsubscribe(); ended.forEach(clearTimeout) }
+    const onWake = () => {
+      if (document.hidden) return
+      backoff.reset()
+      schedule()
+    }
+    window.addEventListener('focus', onWake)
+    document.addEventListener('visibilitychange', onWake)
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      unsubscribe()
+      ended.forEach(clearTimeout)
+      window.removeEventListener('focus', onWake)
+      document.removeEventListener('visibilitychange', onWake)
+    }
   }, [auth, client])
 
   // The open conversation’s own processes and children (Subagents panel): read when it opens, then every 5 s
@@ -1350,8 +1473,23 @@ export default function App() {
 
   useEffect(() => {
     if (DEMO || auth !== 'ready') return
-    void refreshRooms()
-    const listTimer = setInterval(() => { if (!document.hidden) void refreshRooms() }, ROOM_LIST_MS)
+    let disposed = false
+    let listTimer: ReturnType<typeof setTimeout> | undefined
+    const listBackoff = createPollingBackoff(ROOM_LIST_BACKOFF_MS)
+    const scheduleList = () => {
+      clearTimeout(listTimer)
+      if (disposed || document.hidden) return
+      listTimer = setTimeout(() => {
+        void refreshRooms().finally(() => {
+          const roomState = useRoomStore.getState()
+          const active = Boolean(roomState.selectedRoomId) || roomState.rooms.some((r) => Boolean(roomState.cache[r.room_id]?.driver?.working || roomState.cache[r.room_id]?.driver?.member_activity?.length))
+          if (active) listBackoff.reset()
+          else listBackoff.noteIdle()
+          scheduleList()
+        })
+      }, listBackoff.currentDelay())
+    }
+    void refreshRooms().finally(() => scheduleList())
     const roomTimer = setInterval(() => {
       const roomId = useRoomStore.getState().selectedRoomId
       if (roomId && !document.hidden) void refreshRoom(roomId)
@@ -1361,9 +1499,24 @@ export default function App() {
       const ids = Array.isArray(event.payload?.room_ids) ? event.payload.room_ids : []
       const selectedId = useRoomStore.getState().selectedRoomId
       if (selectedId && (!ids.length || ids.includes(selectedId))) void refreshRoom(selectedId)
-      void refreshRooms()
+      listBackoff.reset()
+      void refreshRooms().finally(() => scheduleList())
     })
-    return () => { clearInterval(listTimer); clearInterval(roomTimer); unsubscribe() }
+    const onWake = () => {
+      if (document.hidden) return
+      listBackoff.reset()
+      scheduleList()
+    }
+    window.addEventListener('focus', onWake)
+    document.addEventListener('visibilitychange', onWake)
+    return () => {
+      disposed = true
+      clearTimeout(listTimer)
+      clearInterval(roomTimer)
+      unsubscribe()
+      window.removeEventListener('focus', onWake)
+      document.removeEventListener('visibilitychange', onWake)
+    }
   }, [auth, client])
 
   useEffect(() => {
@@ -1811,6 +1964,7 @@ export default function App() {
       if (requestId !== chatRequestRef.current) return
       // After a disconnection, the turn may have ended without us: only the recency test then protects the cache.
       // The cache as it is now: a message sent while the history was loading must not vanish.
+      streamBatchRef.current?.flush()
       const latest = getCached(profile) || cached
       const preserveLive = !resumed && Boolean(latest && (useChatStore.getState().activeChat?.running || useChatStore.getState().streaming))
       if (chatResult.status === 'fulfilled') {
@@ -1903,6 +2057,7 @@ export default function App() {
   useEffect(() => {
     if (!selected || DEMO) return
     const profile = selected
+    streamBatchRef.current?.flush()
     const previous = useChatStore.getState()
     if (previous.activeChat && previous.activeChat.profile !== profile && previous.activeChat.sessionId && previous.streaming) {
       backgroundStreams.current.set(previous.activeChat.sessionId, previous.streaming)
@@ -1923,8 +2078,30 @@ export default function App() {
   useEffect(() => {
     if (DEMO || !selected) return
     saveSelection(selected)
-    const timer = window.setTimeout(() => rememberReplica(selected), 400)
-    return () => window.clearTimeout(timer)
+  }, [selected])
+
+  const replicaRunRef = useRef<{ profile: string; running: boolean }>({ profile: '', running: false })
+  useEffect(() => {
+    if (DEMO || !selected) return
+    const previous = replicaRunRef.current
+    replicaRunRef.current = { profile: selected, running }
+    if (running) return
+    if (previous.profile === selected && previous.running) {
+      rememberReplica(selected)
+      return
+    }
+    const timer = window.setTimeout(() => rememberReplica(selected), 5_000)
+    const flushReplica = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer)
+        rememberReplica(selected)
+      }
+    }
+    document.addEventListener('visibilitychange', flushReplica)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', flushReplica)
+    }
   }, [selected, messages, running])
 
   useEffect(() => {
@@ -2010,6 +2187,7 @@ export default function App() {
   }
 
   const selectBot = (bot: Bot) => {
+    streamBatchRef.current?.flush()
     const leaving = useChatStore.getState()
     if (leaving.activeChat && leaving.activeChat.profile !== bot.slug && leaving.activeChat.sessionId && leaving.streaming) {
       backgroundStreams.current.set(leaving.activeChat.sessionId, leaving.streaming)
@@ -2560,6 +2738,7 @@ export default function App() {
   }
 
   const stop = async () => {
+    streamBatchRef.current?.flush()
     const chat = useChatStore.getState().activeChat
     if (!chat || DEMO) {
       setRunning(false)
@@ -2874,22 +3053,35 @@ export default function App() {
     [bots, selectedBot, rosterSelected],
   )
   const [draftCounts, setDraftCounts] = useState<Record<string, number>>({})
-  const draftProfiles = useMemo(() => shownBots.map((bot) => bot.slug).sort().join('\n'), [shownBots])
+  const refreshDraftCount = useCallback(async (slug: string) => {
+    if (DEMO || !slug || !useRosterStore.getState().connected) return
+    try {
+      const count = await countAttentionDrafts(client, slug)
+      setDraftCounts((current) => (current[slug] === count ? current : { ...current, [slug]: count }))
+    } catch {
+      setDraftCounts((current) => (current[slug] === 0 ? current : { ...current, [slug]: 0 }))
+    }
+  }, [client])
+  useEffect(() => {
+    if (DEMO || !connected || !selected) return
+    void refreshDraftCount(selected)
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refreshDraftCount(selected)
+    }, DRAFTS_POLL_MS)
+    return () => { window.clearInterval(timer) }
+  }, [client, connected, selected, running, refreshDraftCount])
   useEffect(() => {
     if (DEMO || !connected) return
-    let cancelled = false
-    const slugs = draftProfiles.split('\n').filter(Boolean)
-    const load = async () => {
-      const entries = await Promise.all(slugs.map(async (slug) => {
-        try { return [slug, await countAttentionDrafts(client, slug)] as const }
-        catch { return [slug, 0] as const }
-      }))
-      if (!cancelled) setDraftCounts(Object.fromEntries(entries))
-    }
-    void load()
-    const timer = window.setInterval(() => { if (!document.hidden) void load() }, 20_000)
-    return () => { cancelled = true; window.clearInterval(timer) }
-  }, [client, connected, draftProfiles, running])
+    return useRosterStore.subscribe((state, previous) => {
+      if (state.bots === previous.bots) return
+      const before = new Map(previous.bots.map((bot) => [bot.slug, bot.status]))
+      for (const bot of state.bots) {
+        if (BUSY.has(before.get(bot.slug) ?? '') && !BUSY.has(bot.status)) {
+          void refreshDraftCount(bot.slug)
+        }
+      }
+    })
+  }, [connected, refreshDraftCount])
   const onDraftAttention = useCallback((count: number) => {
     // This hook is declared before the `if (!selectedBot)` return, so a first
     // render with no bot selected (typical on the Pro, or any empty roster)
@@ -2900,8 +3092,8 @@ export default function App() {
   }, [selectedBot?.slug])
 
   const teamItems = useMemo(
-    () => teamFeedFromCaches(Object.fromEntries([...chatCache.entries()].map(([slug, entry]) => [slug, entry.messages])), shownBots),
-    [chatCache, shownBots],
+    () => (teamOpen ? teamFeedFromCaches(Object.fromEntries([...useChatStore.getState().cache.entries()].map(([slug, entry]) => [slug, entry.messages])), shownBots) : EMPTY_TEAM_ITEMS),
+    [teamOpen, cacheRevision, shownBots],
   )
   const openRequest = serverRequests.find((request) => request.method !== 'approval')
   const shownSession = activeChat?.profile === selectedBot?.slug ? activeChat?.sessionId : selectedBot?.sessionId
@@ -3050,11 +3242,11 @@ export default function App() {
   if (auth === 'checking') {
     return <LoadingScreen />
   }
-  if (auth === 'login') return <Login onLogin={login} onLocalSignIn={retryLocalSignIn} error={authError || notice} />
+  if (auth === 'login') return <Suspense fallback={<LoadingScreen />}><Login onLogin={login} onLocalSignIn={retryLocalSignIn} error={authError || notice} /></Suspense>
   if (!selectedBot) {
     if (!rosterLoaded) return <LoadingScreen />
     // No bot yet (a fresh Hermes): the first one can be created from here.
-    return <div className="app-loading"><p>{t('loading.none')}</p>{notice && <p>{notice}</p>}<button className="connection-retry" disabled={reconnecting} onClick={reconnect}>{reconnecting ? t('loading.reconnecting') : t('loading.reconnect')}</button>{connected && <button className="connection-retry" onClick={() => setNewBotOpen(true)}>{t('sidebar.newBot')}</button>}{newBotDialog}</div>
+    return <div className="app-loading"><p>{t('loading.none')}</p>{notice && <p>{notice}</p>}<button className="connection-retry" disabled={reconnecting} onClick={reconnect}>{reconnecting ? t('loading.reconnecting') : t('loading.reconnect')}</button>{connected && <button className="connection-retry" onClick={() => setNewBotOpen(true)}>{t('sidebar.newBot')}</button>}<Suspense fallback={null}>{newBotDialog}</Suspense></div>
   }
 
   const shownModel = chatModel || defaultAutoPicker() || ''
@@ -3108,8 +3300,6 @@ export default function App() {
         bot={selectedBot}
         bots={bots}
         messages={messages}
-        streaming={streaming}
-        streamKey={streamKey}
         running={running}
         activity={activity}
         workText={workLine(workSummaries[selectedBot.slug], selectedBot.workTitle)}
@@ -3124,10 +3314,14 @@ export default function App() {
         onStop={stop}
         onNotice={setNotice}
         voiceOverlay={voice && voice.profile === selectedBot.slug ? (
-          <VoiceOverlay session={voice.session} bot={selectedBot} running={running} activity={activity} onClose={closeVoice} onStopBot={() => void stop()} prompt={shownPrompts[0]} onAnswerPrompt={answerPendingPrompt} handsFreeAvailable={Boolean(voiceConversation())} contextFull={blocksSending(guard)} />
+          <Suspense fallback={null}>
+            <VoiceOverlay session={voice.session} bot={selectedBot} running={running} activity={activity} onClose={closeVoice} onStopBot={() => void stop()} prompt={shownPrompts[0]} onAnswerPrompt={answerPendingPrompt} handsFreeAvailable={Boolean(voiceConversation())} contextFull={blocksSending(guard)} />
+          </Suspense>
         ) : undefined}
         emailDrafts={activeChat?.sessionId && activeChat.profile === selectedBot.slug ? (
-          <EmailDraftsDock client={client} profile={activeChat.profile} sessionId={activeChat.sessionId} botName={selectedBot.name} running={running} onAttentionChange={onDraftAttention} />
+          <Suspense fallback={null}>
+            <EmailDraftsDock client={client} profile={activeChat.profile} sessionId={activeChat.sessionId} botName={selectedBot.name} running={running} onAttentionChange={onDraftAttention} />
+          </Suspense>
         ) : undefined}
         onVoice={speechEngine ? openVoice : undefined}
         onOpenDocument={openDocument}
@@ -3149,6 +3343,7 @@ export default function App() {
           onOpenSettings: () => setSettingsTab('chat'),
         }}
       />
+      <Suspense fallback={null}>
       {openRoom && (
         <RoomView
           key={openRoom.room_id}
@@ -3296,6 +3491,7 @@ export default function App() {
       {importBotDialog}
       {newRoomDialog}
       {newBotRetry && !notice && <NewBotRetry name={newBotRetry.name} onRetry={() => retryNewBot(newBotRetry.slug)} onClose={() => setNewBotRetry(null)} />}
+      </Suspense>
       {notice && <div className="toast" role="status"><AlertCircle size={17} /><span>{notice}</span><button aria-label={t('app.close')} onClick={() => setNotice('')}><X size={15} /></button></div>}
       {DEMO && <div className="demo-badge">{t('app.demoBadge')}</div>}
     </div>

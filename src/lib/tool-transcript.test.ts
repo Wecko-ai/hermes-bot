@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../types'
 import { i18n } from '../i18n'
 import { threadItems } from './progress'
-import { expandToolMessage, parseToolTranscript, toolTranscriptPreview, transcriptStepLabel } from './tool-transcript'
+import { expandToolMessage, createIncrementalToolTranscript, parseToolTranscript, toolTranscriptPreview, transcriptStepLabel } from './tool-transcript'
 
 const RUSH = readFileSync(new URL('../../tests/fixtures/tool-transcript-rush.txt', import.meta.url), 'utf8')
 
@@ -163,5 +163,41 @@ describe('tool transcript', () => {
     const text = items.map((item) => (item.kind === 'message' ? item.message.content : '')).join('\n')
     expect(text).toContain('joueurs en rond')
     expect(text).not.toMatch(/\[Tool|python3|sha256|block_until/)
+  })
+
+  it('incremental parser matches single-shot parseToolTranscript across arbitrary chunk splits', () => {
+    const samples = [
+      SAMPLE,
+      HEREDOC,
+      RUSH,
+      'Voici.\r\n\r\n][Tool result tool_abc]: 28.4[Tool calls:\r\n  terminal({"command": "ls -la"})\r\n]\r\n\r\nLe rendu est prêt.\r\n',
+      '  First line  \n\n\n\nSecond line\n[Tool call] Read\n  path: /a/b.ts\n\nDone.\nMEDIA:/tmp/x.png\n',
+      'Simple prose\nwithout any tools\n\nNO_REPLY',
+    ]
+    const splitSizes = [1, 3, 7, 19]
+    for (const full of samples) {
+      for (const size of splitSizes) {
+        const parser = createIncrementalToolTranscript()
+        let prefix = ''
+        for (let offset = 0; offset < full.length; offset += size) {
+          const chunk = full.slice(offset, offset + size)
+          prefix += chunk
+          parser.append(chunk)
+          expect(parser.snapshot()).toEqual(parseToolTranscript(prefix))
+        }
+        expect(parser.snapshot()).toEqual(parseToolTranscript(full))
+      }
+      // Pseudo-random irregular split points across boundaries
+      const parser = createIncrementalToolTranscript()
+      let at = 0
+      let step = 2
+      while (at < full.length) {
+        const next = Math.min(full.length, at + step)
+        parser.append(full.slice(at, next))
+        expect(parser.snapshot()).toEqual(parseToolTranscript(full.slice(0, next)))
+        at = next
+        step = ((step * 7 + 3) % 23) + 1
+      }
+    }
   })
 })

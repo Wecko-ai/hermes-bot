@@ -250,11 +250,31 @@ function consumeResult(lines: string[], start: number) {
   return index
 }
 
-export function parseToolTranscript(text: string): ToolTranscript {
-  const source = normalize(text)
-  const tail = source.split('\n').pop()?.trim() ?? ''
-  if (!/\[Tool\b/i.test(source) && !isPartial(tail)) return { visible: text.trim(), steps: [], open: false }
-  const lines = source.split('\n')
+export interface IncrementalToolTranscript {
+  append: (chunk: string) => IncrementalToolTranscript
+  snapshot: () => ToolTranscript
+  readonly parsedChars: number
+}
+
+function nthNewlineIndex(text: string, count: number) {
+  let seen = 0
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) {
+      seen += 1
+      if (seen === count) return i
+    }
+  }
+  return -1
+}
+
+function appendCleanLines(current: string, lines: string[]) {
+  if (!lines.length) return current
+  const joined = lines.join('\n').replace(/[ \t]+\n/g, '\n').replace(/[ \t]+$/, '')
+  const combined = current ? `${current}\n${joined}` : joined.trimStart()
+  return combined.replace(/\n{3,}/g, '\n\n')
+}
+
+function parseLinesRaw(lines: string[]): { visible: string; steps: ToolStep[]; open: boolean } {
   const visible: string[] = []
   const steps: ToolStep[] = []
   let open = false
@@ -291,10 +311,183 @@ export function parseToolTranscript(text: string): ToolTranscript {
     index += 1
   }
   return {
-    visible: visible.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(),
+    visible: visible.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n'),
     steps,
     open,
   }
+}
+
+function parseLinesTranscript(lines: string[]): ToolTranscript {
+  const raw = parseLinesRaw(lines)
+  return { visible: raw.visible.trim(), steps: raw.steps, open: raw.open }
+}
+
+export function createIncrementalToolTranscript(): IncrementalToolTranscript {
+  let pendingRaw = ''
+  let committedRaw = ''
+  let committedClean = ''
+  let hasCommittedRaw = false
+  let hasCommittedClean = false
+  let pendingBlank = false
+  const committedSteps: ToolStep[] = []
+  let hasToolSeen = false
+  let charsParsed = 0
+
+  const commitProseLines = (prose: string[]) => {
+    if (!prose.length) return
+    let lastNonBlank = -1
+    for (let i = prose.length - 1; i >= 0; i -= 1) {
+      if (prose[i].trim() !== '') {
+        lastNonBlank = i
+        break
+      }
+    }
+    if (lastNonBlank < 0) {
+      if (hasCommittedClean) pendingBlank = true
+      return
+    }
+    const prefix = pendingBlank ? ['', ...prose.slice(0, lastNonBlank + 1)] : prose.slice(0, lastNonBlank + 1)
+    committedClean = hasCommittedClean ? appendCleanLines(committedClean, prefix) : appendCleanLines('', prefix)
+    hasCommittedClean = true
+    pendingBlank = lastNonBlank < prose.length - 1
+  }
+
+  const processPending = () => {
+    if (!hasToolSeen && /\[Tool\b/i.test(pendingRaw)) {
+      hasToolSeen = true
+    }
+    const normalized = normalize(pendingRaw)
+    const lines = normalized.split('\n')
+    charsParsed += pendingRaw.length
+    if (lines.length <= 1) return
+
+    if (!hasToolSeen) {
+      let lastNonBlank = -1
+      for (let i = lines.length - 2; i >= 0; i -= 1) {
+        if (lines[i].trim() !== '') {
+          lastNonBlank = i
+          break
+        }
+      }
+      if (lastNonBlank < 0) return
+      const cutAt = nthNewlineIndex(pendingRaw, lastNonBlank + 1)
+      if (cutAt < 0) return
+      const rawPrefix = pendingRaw.slice(0, cutAt)
+      committedRaw = hasCommittedRaw ? `${committedRaw}\n${rawPrefix}` : rawPrefix.trimStart()
+      hasCommittedRaw = true
+      commitProseLines(lines.slice(0, lastNonBlank + 1))
+      pendingRaw = pendingRaw.slice(cutAt + 1)
+      return
+    }
+
+    const prose: string[] = []
+    let index = 0
+    let resumeAt = 0
+    while (index < lines.length - 1) {
+      const line = lines[index]
+      if (isGatewayCalls(line)) {
+        let end = index + 1
+        while (end < lines.length && lines[end].trim() !== ']') end += 1
+        if (end >= lines.length - 1) break
+        commitProseLines(prose)
+        prose.length = 0
+        committedSteps.push(...gatewaySteps(lines.slice(index + 1, end)))
+        index = end + 1
+        resumeAt = index
+        continue
+      }
+      const call = CALL_RE.exec(line.trim())
+      if (call) {
+        const end = consumeCall(lines, index + 1, call[1])
+        if (end >= lines.length - 1) break
+        commitProseLines(prose)
+        prose.length = 0
+        committedSteps.push(callStep(call[1], lines.slice(index + 1, end)))
+        index = end
+        resumeAt = index
+        continue
+      }
+      if (isResult(line) || isGatewayResult(line)) {
+        const end = consumeResult(lines, index + 1)
+        if (end >= lines.length - 1) break
+        commitProseLines(prose)
+        prose.length = 0
+        index = end
+        resumeAt = index
+        continue
+      }
+      prose.push(line)
+      index += 1
+    }
+
+    // Commit finalized non-blank prose lines so pendingRaw stays bounded in prose-only stretches.
+    if (prose.length > 0) {
+      let lastNonBlank = -1
+      for (let i = prose.length - 1; i >= 0; i -= 1) {
+        if (prose[i].trim() !== '') {
+          lastNonBlank = i
+          break
+        }
+      }
+      if (lastNonBlank >= 0) {
+        commitProseLines(prose.slice(0, lastNonBlank + 1))
+        resumeAt = resumeAt + lastNonBlank + 1
+      }
+    }
+
+    if (resumeAt > 0) {
+      pendingRaw = lines.slice(resumeAt).join('\n')
+    }
+  }
+
+  return {
+    append(chunk: string) {
+      if (!chunk) return this
+      pendingRaw += chunk
+      processPending()
+      return this
+    },
+    snapshot(): ToolTranscript {
+      if (!pendingRaw && !hasCommittedRaw && !hasCommittedClean && !committedSteps.length) {
+        return { visible: '', steps: [], open: false }
+      }
+      const tailSource = normalize(pendingRaw)
+      charsParsed += pendingRaw.length
+      const tailLines = tailSource.split('\n')
+      const lastLine = tailLines.at(-1)?.trim() ?? ''
+      if (!hasToolSeen && !isPartial(lastLine)) {
+        const fullRaw = hasCommittedRaw ? `${committedRaw}\n${pendingRaw}` : pendingRaw
+        return { visible: fullRaw.trim(), steps: [], open: false }
+      }
+      const parsedTail = parseLinesRaw(tailLines)
+      const tailTrimmedEnd = parsedTail.visible.trimEnd()
+      let visible: string
+      if (!hasCommittedClean) {
+        visible = tailTrimmedEnd.trimStart()
+      } else if (!tailTrimmedEnd.trim()) {
+        visible = committedClean
+      } else if (pendingBlank || tailTrimmedEnd.startsWith('\n')) {
+        visible = `${committedClean}\n\n${tailTrimmedEnd.replace(/^\n+/, '')}`
+      } else {
+        visible = `${committedClean}\n${tailTrimmedEnd}`
+      }
+      return {
+        visible,
+        steps: committedSteps.length || parsedTail.steps.length ? [...committedSteps, ...parsedTail.steps] : [],
+        open: parsedTail.open,
+      }
+    },
+    get parsedChars() {
+      return charsParsed
+    },
+  }
+}
+
+export function parseToolTranscript(text: string): ToolTranscript {
+  const source = normalize(text)
+  const tail = source.split('\n').pop()?.trim() ?? ''
+  if (!/\[Tool\b/i.test(source) && !isPartial(tail)) return { visible: text.trim(), steps: [], open: false }
+  return parseLinesTranscript(source.split('\n'))
 }
 
 function prettyTitle(title: string) {

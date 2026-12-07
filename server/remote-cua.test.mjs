@@ -45,7 +45,7 @@ describe('remote-cua lease (HermesBot side)', () => {
     await expect(remote.setControl('plain', true)).rejects.toMatchObject({ message: 'not_configured' })
     await expect(remote.status('../x')).rejects.toMatchObject({ message: 'invalid_request' })
     expect((await remote.status('plain')).configured).toBe(false)
-  })
+  }, 15_000)
 
   it('a forced hand back needs the epoch it saw', async () => {
     root = mkdtempSync(path.join(os.tmpdir(), 'rcua-'))

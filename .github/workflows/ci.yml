@@ -26,7 +26,14 @@ jobs:
       - run: npx vite build
       - name: End-to-end run against the simulated gateway
         run: npm run test:e2e
+      - name: Cache gitleaks
+        id: cache-gitleaks
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.local/bin/gitleaks
+          key: gitleaks-${{ runner.os }}-${{ runner.arch }}-8.30.1
       - name: Install gitleaks (pinned release)
+        if: steps.cache-gitleaks.outputs.cache-hit != 'true'
         run: |
           GITLEAKS_VERSION=8.30.1
           ARCH="$(uname -m)"
@@ -44,7 +51,10 @@ jobs:
           curl -fsSL -o "/tmp/${GITLEAKS_ASSET}" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${GITLEAKS_ASSET}"
           echo "${GITLEAKS_SHA256}  /tmp/${GITLEAKS_ASSET}" | shasum -a 256 -c -
           tar -xzf "/tmp/${GITLEAKS_ASSET}" -C /tmp
-          sudo install -m 0755 "/tmp/gitleaks" /usr/local/bin/gitleaks
+          mkdir -p ~/.local/bin
+          install -m 0755 "/tmp/gitleaks" ~/.local/bin/gitleaks
+      - name: Add gitleaks to PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Secret scan
         run: gitleaks git . --redact --no-banner
 

@@ -4,8 +4,8 @@ import { applyLanguage } from './i18n'
 import { getSettings, subscribeSettings } from './lib/settings'
 import './styles.css'
 
-// Before the first render, then on every change of the language setting.
-applyLanguage(getSettings().language)
-subscribeSettings(() => applyLanguage(getSettings().language))
-
-createRoot(document.getElementById('root')!).render(<App />)
+// Load only the active locale before the first render, then fetch the other on language change.
+void applyLanguage(getSettings().language).then(() => {
+  subscribeSettings(() => { void applyLanguage(getSettings().language) })
+  createRoot(document.getElementById('root')!).render(<App />)
+})

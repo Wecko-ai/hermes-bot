@@ -287,7 +287,7 @@ function showMainWindow() {
   return true
 }
 
-async function createWindow() {
+function createWindowShell() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
@@ -362,7 +362,6 @@ async function createWindow() {
   for (const name of ['focus', 'show', 'restore']) {
     mainWindow.on(name, () => reportPushWindow())
   }
-  reportPushWindow()
   // A dictation never outlives the page that asked for it: reload, navigation, crash, closed window.
   mainWindow.webContents.on('did-start-navigation', (event) => {
     if (event.isMainFrame && !event.isSameDocument) {
@@ -382,7 +381,6 @@ async function createWindow() {
     speech.dispose()
     mainWindow = null
   })
-  await mainWindow.loadURL(ORIGIN)
 }
 
 // Dictation and reveal: only from this window's own top frame, on the app's origin.
@@ -493,12 +491,27 @@ if (!app.requestSingleInstanceLock()) {
     if (!showMainWindow()) pendingSecondInstance = true
   })
   app.whenReady().then(async () => {
-    await ensureHermes()
-    await startServer()
+    performance.mark('startup-start')
     dictationGate = createDictationGate()
     // An agreement an earlier build kept on disk is never read. Remove the leftover.
     fs.rmSync(path.join(app.getPath('userData'), 'dictation-consent.json'), { force: true })
-    await createWindow()
+    // Launch gateway probe/tunnel and embedded server in parallel; never load ORIGIN before startServer confirms port ownership.
+    const hermesPromise = ensureHermes().then(
+      () => { performance.mark('hermes-ready') },
+      (error) => { console.error('[startup] ensureHermes failed:', error instanceof Error ? error.message : 'failed') },
+    )
+    const serverPromise = startServer().then(() => { performance.mark('server-ready') })
+    createWindowShell()
+    performance.mark('window-ready')
+    await serverPromise
+    reportPushWindow()
+    if (mainWindow && !mainWindow.isDestroyed()) await mainWindow.loadURL(ORIGIN)
+    performance.mark('window-loaded')
+    const serverMs = Math.round(performance.measure('server', 'startup-start', 'server-ready').duration)
+    const windowMs = Math.round(performance.measure('window', 'startup-start', 'window-ready').duration)
+    const loadedMs = Math.round(performance.measure('loaded', 'startup-start', 'window-loaded').duration)
+    console.info(`[startup] window=${windowMs}ms server=${serverMs}ms loaded=${loadedMs}ms`)
+    void hermesPromise
     if (pendingSecondInstance) {
       pendingSecondInstance = false
       showMainWindow()

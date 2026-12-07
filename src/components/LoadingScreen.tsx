@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Logo } from './Login'
+import { Logo } from './Logo'
 import './LoadingScreen.css'
 
 /** One heartbeat of the logo, in ms: `LoadingScreen.css` runs the same length. */

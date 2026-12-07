@@ -4407,16 +4407,20 @@ try {
   if (await page.locator('.messages-column').getByText('New bot:', { exact: false }).count()) throw new Error('La phrase de lancement est dans le fil après rechargement.')
   profiles.splice(profiles.findIndex((item) => item.name === 'lea-martin'), 1)
   delete newBotHistory['chat-lea-martin']
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.goto(`${E2E_APP_ORIGIN}/?e2e_linger=800&e2e_chat_bg=1000`, { waitUntil: 'domcontentloaded' })
   await page.locator('[data-bot=nova]').waitFor({ timeout: 15_000 })
   profiles.splice(profiles.indexOf(atlasProfile), 1)
   // Standing by: no turn, but a subagent and background processes still running. Profile-wide first
   // (`subagent.roster`), then the open conversation's own reads (`process.list`, `subagent.list`) and events.
   await page.locator('[data-bot=nova]').click()
   await page.locator('[data-bot=nova].is-selected').waitFor({ timeout: 3_000 })
-  for (let waited = 0; waited < 2_000 && !backgroundCalls.some((c) => c.method === 'subagent.list' && c.params.profile === 'nova'); waited += 50) {
+  for (let waited = 0; waited < 3_000 && !(
+    backgroundCalls.some((c) => c.method === 'subagent.list' && c.params.profile === 'nova')
+    && backgroundCalls.some((c) => c.method === 'process.list' && c.params.profile === 'nova')
+  ); waited += 50) {
     await delay(50)
   }
+  await delay(50)
   backgroundCalls.length = 0
   subagentRosterByProfile.orion = [{ session_id: 'chat-orion', subagents: 1, background: 1 }, { session_id: 'cron-orion', subagents: 0, background: 1 }]
   liveStatusByProfile.orion = 'working'
@@ -4484,8 +4488,8 @@ try {
   if (JSON.stringify(tailCall?.params) !== JSON.stringify({ profile: 'orion', session_id: 'chat-orion', subagent_id: 'sa-offres' })) throw new Error(`subagent.tail : ${JSON.stringify(tailCall?.params)}`)
   await page.screenshot({ path: `${SCREENSHOTS}subagents-tail.png` })
   await panel.locator('.subagent-row', { hasText: 'Comparer les offres' }).locator('.subagent-main').click()
-  // Past its few seconds, the opened child is still there; closed, it leaves the chat.
-  await delay(8_500)
+  // Past its linger window, the opened child is still there; closed, it leaves the chat.
+  await delay(1_200)
   if (!(await reviewsRow.count())) throw new Error('Un sous-agent fini ouvert ne doit pas quitter le chat pendant qu’on le lit.')
   await reviewsRow.locator('.subagent-main').click()
   await reviewsRow.waitFor({ state: 'detached', timeout: 2_000 })
@@ -4575,7 +4579,7 @@ try {
   await page.locator('.details-panel').getByRole('button', { name: 'Fermer les détails' }).click()
   const chatReads = () => backgroundCalls.filter((item) => item.method === 'process.list').length
   const readsAtRest = chatReads()
-  await delay(6_000)
+  await delay(2_000)
   if (chatReads() !== readsAtRest) throw new Error('process.list est encore lu alors que plus rien ne tourne.')
   delete processListBySession['chat-orion']
   delete subagentListBySession['chat-orion']
@@ -4600,7 +4604,7 @@ try {
     try { if ((await fetch(`${E2E_APP_ORIGIN}/api/health`)).ok) break } catch { /* server not ready */ }
     await delay(100)
   }
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.goto(`${E2E_APP_ORIGIN}/`, { waitUntil: 'domcontentloaded' })
   await page.locator('[data-bot=nova]').waitFor({ timeout: 15_000 })
   if (await page.locator('.login-card').count()) throw new Error('La session n’a pas été restaurée après redémarrage.')
   const persistedBrowser = await vaultCall('list')

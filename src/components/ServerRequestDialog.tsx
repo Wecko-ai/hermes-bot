@@ -1,20 +1,13 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { KeyRound, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { i18n } from '../i18n'
+import { CHOICE_LABELS } from '../lib/request-labels'
 import type { ServerRequest } from '../lib/hermes'
 import type { SsoProvider } from '../lib/sso'
 import { DockedRequestSheet } from './RequestSheet'
 import { SsoBanner, SsoChoice, ssoChoices } from './SsoChoice'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
-// Getters: the label follows the interface language each time it is read.
-export const CHOICE_LABELS: Record<string, string> = {
-  get once() { return i18n.t('serverRequest.choices.once') },
-  get session() { return i18n.t('serverRequest.choices.session') },
-  get always() { return i18n.t('serverRequest.choices.always') },
-  get deny() { return i18n.t('serverRequest.choices.deny') },
-}
 
 interface ServerRequestDialogProps {
   request: ServerRequest

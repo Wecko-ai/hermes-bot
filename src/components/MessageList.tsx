@@ -28,7 +28,8 @@ import { mentionedSlug, mentionIndex as buildMentionIndex, remarkMentions } from
 import { approvedMailIds, hoistMailFences, MAIL_APPROVED_FENCE, MAIL_FENCE, withoutMailInstruction } from '../lib/mail'
 import { approvedDraftIds, DRAFT_APPROVED_FENCE, DRAFT_FENCE, withoutDraftInstruction } from '../lib/draft'
 import { threadItems } from '../lib/progress'
-import { parseToolTranscript, transcriptStepLabel } from '../lib/tool-transcript'
+import { useChatStore } from '../store/chat'
+import { createIncrementalToolTranscript, transcriptStepLabel, type IncrementalToolTranscript, type ToolStep } from '../lib/tool-transcript'
 import { getSettings } from '../lib/settings'
 import { PLACES_FENCE } from '../lib/places'
 import { replyAnnouncement } from '../lib/local-chat-turn'
@@ -455,9 +456,9 @@ interface MessageListProps {
   bot: Bot
   bots: Bot[]
   messages: ChatMessage[]
-  streaming: string
+  streaming?: string
   /** Id of the current turn: the final message reuses it, so the bubble is not remounted. */
-  streamKey: string
+  streamKey?: string
   running: boolean
   /** Action of the app in progress (sending, stopping, a tool): first choice for the working line. */
   activity: string
@@ -485,6 +486,155 @@ interface MessageListProps {
 const citedCache = createLru<readonly string[]>(400)
 /** Short threads stay fully mounted. A long Bot Chat windows to the rows on screen. */
 const VIRTUAL_MIN_ROWS = 320
+const EMPTY_STEPS: ToolStep[] = []
+
+let cachedStreamSource = ''
+let cachedStreamParser: IncrementalToolTranscript | null = null
+let cachedStreamSteps: ToolStep[] = EMPTY_STEPS
+
+function parseIncremental(text: string, state: { text: string; parser: IncrementalToolTranscript | null }) {
+  if (!text) {
+    state.text = ''
+    state.parser = null
+    return { visible: '', steps: EMPTY_STEPS, open: false }
+  }
+  if (!state.parser || !text.startsWith(state.text)) {
+    state.parser = createIncrementalToolTranscript()
+    state.parser.append(text)
+  } else if (text.length > state.text.length) {
+    state.parser.append(text.slice(state.text.length))
+  }
+  state.text = text
+  return state.parser.snapshot()
+}
+
+function sameSteps(a: ToolStep[], b: ToolStep[]) {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].kind !== b[i].kind || a[i].title !== b[i].title || a[i].detail !== b[i].detail) return false
+  }
+  return true
+}
+
+function selectIncrementalSteps(text: string, enabled: boolean): ToolStep[] {
+  if (!enabled || !text) return EMPTY_STEPS
+  if (!cachedStreamParser || !text.startsWith(cachedStreamSource)) {
+    cachedStreamParser = createIncrementalToolTranscript()
+    cachedStreamParser.append(text)
+  } else if (text.length > cachedStreamSource.length) {
+    cachedStreamParser.append(text.slice(cachedStreamSource.length))
+  }
+  cachedStreamSource = text
+  const next = cachedStreamParser.snapshot().steps
+  if (!next.length) {
+    cachedStreamSteps = EMPTY_STEPS
+    return EMPTY_STEPS
+  }
+  if (!sameSteps(cachedStreamSteps, next)) cachedStreamSteps = next
+  return cachedStreamSteps
+}
+
+type DraftingKind = '' | 'mail' | 'draft' | 'places'
+
+function draftingKindOf(text: string): DraftingKind {
+  if (text.includes(MAIL_FENCE)) return 'mail'
+  if (text.includes(DRAFT_FENCE)) return 'draft'
+  if (text.includes(PLACES_FENCE)) return 'places'
+  return ''
+}
+
+interface WorkingRowProps {
+  bot: Bot
+  activity: string
+  workText: string
+  propStreaming?: string
+  liveAnswered?: AnsweredBy
+  liveRoute?: ChatMessage['autoRoute']
+}
+
+const WorkingRow = memo(function WorkingRow({ bot, activity, workText, propStreaming, liveAnswered, liveRoute }: WorkingRowProps) {
+  const { t } = useTranslation()
+  const storeDrafting = useChatStore((state) => (propStreaming === undefined ? draftingKindOf(state.streaming) : ''))
+  const drafting = propStreaming !== undefined ? draftingKindOf(propStreaming) : storeDrafting
+  // A card being written is never shown raw: the line says so until the card arrives.
+  const caption = activity
+    || (drafting === 'mail' ? t('mail.drafting') : drafting === 'draft' ? t('draft.drafting') : drafting === 'places' ? t('places.drafting') : workText)
+    || t('messages.working', { name: bot.name })
+  return (
+    <div className="working-row" role="status" aria-live="polite">
+      <LiveAvatar bot={{ ...bot, status: bot.status === 'idle' || bot.status === 'done' ? 'working' : bot.status }} size={24} />
+      {/* A new caption slides in; the sheen runs over whatever is written. */}
+      <span className="working-caption" key={caption} title={caption}>{caption}</span>
+      {liveAnswered
+        ? <AnsweredLabel answered={liveAnswered} className="working-auto-route" />
+        : liveRoute && <AutoRouteLabel route={liveRoute} className="working-auto-route" />}
+    </div>
+  )
+})
+
+interface StreamReplySectionProps {
+  bot: Bot
+  running: boolean
+  activity: string
+  workText: string
+  propStreaming?: string
+  propStreamKey?: string
+  liveAnswered?: AnsweredBy
+  liveRoute?: ChatMessage['autoRoute']
+  onOpenImages: OpenImages
+  onOpenDocument: (media: MediaRef) => void
+  onVaultFormDone?: (message: string) => void
+  onLiveChange: (liveText: string) => void
+}
+
+function StreamReplySection({ bot, running, activity, workText, propStreaming, propStreamKey, liveAnswered, liveRoute, onOpenImages, onOpenDocument, onVaultFormDone, onLiveChange }: StreamReplySectionProps) {
+  const storeStreaming = useChatStore((state) => (propStreaming === undefined ? state.streaming : ''))
+  const storeStreamKey = useChatStore((state) => (propStreamKey === undefined ? state.streamKey : ''))
+  const streaming = propStreaming ?? storeStreaming
+  const streamKey = propStreamKey ?? storeStreamKey
+  const parserRef = useRef<{ text: string; parser: IncrementalToolTranscript | null }>({ text: '', parser: null })
+  const streamed = useMemo(() => parseIncremental(streaming, parserRef.current), [streaming])
+  const liveText = streamed.visible
+  const liveReply = Boolean(liveText) && !mayBecomeSilent(liveText)
+  useEffect(() => {
+    if (liveReply) onLiveChange(liveText)
+  }, [liveReply, liveText, onLiveChange])
+  if (liveReply) {
+    const message: ChatMessage = { id: streamKey || 'live-stream', role: 'assistant', content: liveText, createdAt: null, streaming: true }
+    return (
+      <div data-anchor={message.id}>
+        <Message message={message} profile={bot.slug} citedPaths={[]} onOpenImages={onOpenImages} onOpenDocument={onOpenDocument} onVaultFormDone={onVaultFormDone} />
+      </div>
+    )
+  }
+  if (!running && !streaming) return null
+  return <WorkingRow bot={bot} activity={activity} workText={workText} propStreaming={streaming} liveAnswered={liveAnswered} liveRoute={liveRoute} />
+}
+
+function StreamAnnouncement({ flatMessages, propStreaming, propStreamKey }: { flatMessages: ChatMessage[]; propStreaming?: string; propStreamKey?: string }) {
+  const storeStreaming = useChatStore((state) => (propStreaming === undefined ? state.streaming : ''))
+  const storeStreamKey = useChatStore((state) => (propStreamKey === undefined ? state.streamKey : ''))
+  const streaming = propStreaming ?? storeStreaming
+  const streamKey = propStreamKey ?? storeStreamKey
+  const [announcement, setAnnouncement] = useState('')
+  const wasStreamingRef = useRef(false)
+  const announcedIdRef = useRef('')
+  const flatRef = useRef(flatMessages)
+  flatRef.current = flatMessages
+  useEffect(() => {
+    if (streaming) {
+      wasStreamingRef.current = true
+      announcedIdRef.current = streamKey
+      return
+    }
+    if (!wasStreamingRef.current) return
+    wasStreamingRef.current = false
+    const finished = flatRef.current.find((message) => message.id === announcedIdRef.current && message.role === 'assistant' && !message.streaming)
+    const speech = replyAnnouncement(false, finished?.content ?? '')
+    if (speech) setAnnouncement(speech)
+  }, [streaming, streamKey])
+  return <div className="visually-hidden" aria-live="polite">{announcement}</div>
+}
 
 function rowAnchor(row: { kind: string; message?: ChatMessage; progress?: ChatMessage[]; answer?: ChatMessage }) {
   if (row.kind === 'message') return row.message?.id || ''
@@ -495,7 +645,7 @@ function rowAnchor(row: { kind: string; message?: ChatMessage; progress?: ChatMe
 let highlightOwner: object | null = null
 const supportsHighlights = () => typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined'
 
-export function MessageList({ bot, bots, messages, streaming, streamKey, running, activity, workText, streamReply = false, loading, onSuggestion, onOpenDocument, onVaultFormDone, onOpenBot, search, onSearchCount, progressInThread = getSettings().progressInThread, hasOlder = false, onLoadOlder, trailing }: MessageListProps) {
+export function MessageList({ bot, bots, messages, streaming: propStreaming, streamKey: propStreamKey, running, activity, workText, streamReply = false, loading, onSuggestion, onOpenDocument, onVaultFormDone, onOpenBot, search, onSearchCount, progressInThread = getSettings().progressInThread, hasOlder = false, onLoadOlder, trailing }: MessageListProps) {
   const { t } = useTranslation()
   const scrollRef = useRef<HTMLDivElement>(null)
   const columnRef = useRef<HTMLDivElement>(null)
@@ -512,24 +662,29 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
   // A scroll upward without a gesture is the layout: it must not detach the thread from the bottom.
   const intent = useScrollIntent()
   const [showJump, setShowJump] = useState(false)
-  const [announcement, setAnnouncement] = useState('')
-  const wasStreamingRef = useRef(false)
-  const announcedIdRef = useRef('')
   const [viewer, setViewer] = useState<ViewerState | null>(null)
-  // One message per turn: the bot's steps (text written before a tool call) fold into the working line,
-  // and its reply is not streamed, it appears whole when the turn ends.
-  const streamed = useMemo(() => parseToolTranscript(streaming), [streaming])
+  // Subscribe only to whether a stream exists (boolean) and, when progressInThread is enabled, tool steps.
+  // Text deltas never re-render MessageList in Bot Chat.
+  const storeHasStreaming = useChatStore((state) => (propStreaming === undefined ? state.streaming.length > 0 : false))
+  const hasStreaming = propStreaming !== undefined ? propStreaming.length > 0 : storeHasStreaming
+  const storeSteps = useChatStore((state) => (propStreaming === undefined ? selectIncrementalSteps(state.streaming, progressInThread) : EMPTY_STEPS))
+  const propParserRef = useRef<{ text: string; parser: IncrementalToolTranscript | null }>({ text: '', parser: null })
+  const propStreamed = useMemo(
+    () => (propStreaming !== undefined ? parseIncremental(propStreaming, propParserRef.current) : null),
+    [propStreaming],
+  )
+  const liveSteps = propStreaming !== undefined ? (propStreamed?.steps ?? EMPTY_STEPS) : storeSteps
   const threadMessages = useMemo(() => {
-    if (!progressInThread || streamed.steps.length === 0) return messages
-    const liveSteps: ChatMessage[] = streamed.steps.map((step, index) => ({
+    if (!progressInThread || liveSteps.length === 0) return messages
+    const stepsRows: ChatMessage[] = liveSteps.map((step, index) => ({
       id: `stream-tool-${index}`,
       role: 'assistant',
       content: transcriptStepLabel(step),
       createdAt: null,
       progress: true,
     }))
-    return [...messages, ...liveSteps]
-  }, [messages, streamed, progressInThread])
+    return [...messages, ...stepsRows]
+  }, [messages, liveSteps, progressInThread])
   const thread = useMemo(() => threadItems(threadMessages, running, bot.slug, progressInThread), [threadMessages, running, bot.slug, progressInThread])
   const citedById = useMemo(() => {
     const map = new Map<string, readonly string[]>()
@@ -550,26 +705,23 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
   }, [messages])
   // A `NOREPLY` being written never shows: the bot at work is shown instead.
   // Tool markers in the buffer are steps, never part of the bubble.
-  const liveText = streamed.visible
-  const liveReply = streamReply && Boolean(liveText) && !mayBecomeSilent(liveText)
-  const items = liveReply
-    ? [...thread, { kind: 'message' as const, message: { id: streamKey || 'live-stream', role: 'assistant', content: liveText, createdAt: null, streaming: true } satisfies ChatMessage }]
-    : thread
-  const working = (running || Boolean(streaming)) && !liveReply
+  const propLiveText = propStreamed?.visible ?? ''
+  const propLiveReply = streamReply && propStreaming !== undefined && Boolean(propLiveText) && !mayBecomeSilent(propLiveText)
+  const items = thread
+  const working = !streamReply && (running || hasStreaming)
+  const workingOrLive = running || hasStreaming
   const autoRoutes = useMemo(() => autoRoutesByMessage(messages), [messages])
   const answeredTurns = useMemo(() => answeredByMessage(messages), [messages])
-  const liveRoute = working ? currentAutoRoute(messages) : undefined
-  const liveAnswered = working ? currentAnswered(messages) : undefined
+  const liveRoute = (working || (streamReply && workingOrLive && !propLiveReply)) ? currentAutoRoute(messages) : undefined
+  const liveAnswered = (working || (streamReply && workingOrLive && !propLiveReply)) ? currentAnswered(messages) : undefined
   const routeFor = (message: ChatMessage) => message.role === 'assistant'
     ? (message.streaming || message.progress ? undefined : autoRoutes.replies.get(message.id))
-    : message.role === 'user' && message.autoRoute && !autoRoutes.answered.has(message.id) && !(working && message.autoRoute === liveRoute)
+    : message.role === 'user' && message.autoRoute && !autoRoutes.answered.has(message.id) && !(workingOrLive && message.autoRoute === liveRoute)
       ? message.autoRoute
       : undefined
   const answeredFor = (message: ChatMessage) => message.role === 'assistant' && !message.streaming && !message.progress
     ? message.answeredBy ?? answeredTurns.get(message.id)
     : undefined
-  // A card being written is never shown raw: the line says so until the card arrives.
-  const caption = activity || (streaming.includes(MAIL_FENCE) ? t('mail.drafting') : streaming.includes(DRAFT_FENCE) ? t('draft.drafting') : streaming.includes(PLACES_FENCE) ? t('places.drafting') : workText) || t('messages.working', { name: bot.name })
   const count = items.length
   const profile = bot.slug
   const mailContext = useMemo(() => ({ profile, running, approved: approvedMailIds(messages), onApprove: onSuggestion }), [profile, running, messages, onSuggestion])
@@ -590,7 +742,10 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
   const closeViewer = useCallback(() => setViewer(null), [])
   const moveViewer = useCallback((index: number) => setViewer((current) => current && { ...current, index }), [])
 
-  const followBottom = () => endRef.current?.scrollIntoView({ block: 'end', behavior: 'instant' })
+  const followBottom = useCallback(() => endRef.current?.scrollIntoView({ block: 'end', behavior: 'instant' }), [])
+  const onLiveStreamChange = useCallback(() => {
+    if (stickToBottomRef.current) followBottom()
+  }, [followBottom])
   const applyStick = (deltaY: number) => {
     const element = scrollRef.current
     if (!element) return
@@ -688,20 +843,6 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
       flashRef.current = window.setTimeout(() => message?.classList.remove('search-flash'), 1400)
     }
   }, [query, position, jump, completedStamp, loading])
-  // Local chat: announce the finished reply once. Token updates never replace this text.
-  useEffect(() => {
-    if (!streamReply) return
-    if (streaming) {
-      wasStreamingRef.current = true
-      announcedIdRef.current = streamKey
-      return
-    }
-    if (!wasStreamingRef.current) return
-    wasStreamingRef.current = false
-    const finished = flatMessages.find((message) => message.id === announcedIdRef.current && message.role === 'assistant' && !message.streaming)
-    const speech = replyAnnouncement(false, finished?.content ?? '')
-    if (speech) setAnnouncement(speech)
-  }, [streamReply, streaming, streamKey])
   useEffect(() => () => {
     if (highlightOwner === owner && supportsHighlights()) {
       CSS.highlights.delete('search-hit')
@@ -710,7 +851,7 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
   }, [])
   useEffect(() => {
     if (stickToBottomRef.current) followBottom()
-  }, [count, streaming, running, loading])
+  }, [count, running, loading, followBottom])
   useLayoutEffect(() => {
     publishFrame()
   }, [count, query, loading])
@@ -754,7 +895,7 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
 
   return (
     <div className="messages-viewport">
-      {streamReply && <div className="visually-hidden" aria-live="polite">{announcement}</div>}
+      {streamReply && <StreamAnnouncement flatMessages={flatMessages} propStreaming={propStreaming} propStreamKey={propStreamKey} />}
       <div
         className="messages-scroll"
         ref={scrollRef}
@@ -798,13 +939,13 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
             <div className="chat-loading-label"><BotAvatar bot={bot} size={22} /><span>{t('messages.opening', { name: bot.name })}</span></div>
           </div>
         )}
-        {!loading && items.length === 0 && (
+        {!loading && items.length === 0 && !propLiveReply && (
           <ViewEmpty
             variant="hero"
             icon={<BotAvatar bot={bot} size={64} />}
             title={bot.name}
             description={bot.role}
-            action={!working ? (
+            action={!workingOrLive ? (
               <div className="suggestions">
                 {[t('messages.suggestionCapabilities'), t('messages.suggestionDay'), t('messages.suggestionRecent')].map((suggestion) => (
                   <button key={suggestion} type="button" onClick={() => onSuggestion(suggestion)}>{suggestion}</button>
@@ -824,7 +965,7 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
             <Message message={message} profile={profile} citedPaths={citedById.get(message.id) ?? []} onOpenImages={openImages} onOpenDocument={openDocument} onVaultFormDone={onVaultFormDone} askable={askable} autoRoute={answeredFor(message) ? undefined : routeFor(message)} answeredBy={answeredFor(message)} />
           )
           if (row.kind === 'turn') {
-            const lastAssistant = !working && index === items.length - 1
+            const lastAssistant = !workingOrLive && !propLiveReply && index === items.length - 1
             return (
               <div key={`turn-${row.progress[0]?.id ?? row.answer?.id ?? index}`} data-row={index} data-anchor={rowAnchor(row)}>
                 {currentDay && currentDay !== previousDay && <div className="day-separator">{currentDay}</div>}
@@ -841,21 +982,36 @@ export function MessageList({ bot, bots, messages, streaming, streamKey, running
           return (
             <div key={message.id} data-row={index} data-anchor={message.id}>
               {currentDay && currentDay !== previousDay && <div className="day-separator">{currentDay}</div>}
-              {renderMessage(message, index === items.length - 1 && !working && message.role === 'assistant')}
+              {renderMessage(message, index === items.length - 1 && !workingOrLive && !propLiveReply && message.role === 'assistant')}
             </div>
           )
         })}
         {!loading && frame.on && frame.bottom > 0 && <div className="messages-spacer" style={{ height: frame.bottom }} aria-hidden="true" />}
         {!loading && trailing}
-        {working && (
-          <div className="working-row" role="status" aria-live="polite">
-            <LiveAvatar bot={{ ...bot, status: bot.status === 'idle' || bot.status === 'done' ? 'working' : bot.status }} size={24} />
-            {/* A new caption slides in; the sheen runs over whatever is written. */}
-            <span className="working-caption" key={caption} title={caption}>{caption}</span>
-            {liveAnswered
-              ? <AnsweredLabel answered={liveAnswered} className="working-auto-route" />
-              : liveRoute && <AutoRouteLabel route={liveRoute} className="working-auto-route" />}
-          </div>
+        {streamReply ? (
+          <StreamReplySection
+            bot={bot}
+            running={running}
+            activity={activity}
+            workText={workText}
+            propStreaming={propStreaming}
+            propStreamKey={propStreamKey}
+            liveAnswered={liveAnswered}
+            liveRoute={liveRoute}
+            onOpenImages={openImages}
+            onOpenDocument={openDocument}
+            onVaultFormDone={onVaultFormDone}
+            onLiveChange={onLiveStreamChange}
+          />
+        ) : working && (
+          <WorkingRow
+            bot={bot}
+            activity={activity}
+            workText={workText}
+            propStreaming={propStreaming}
+            liveAnswered={liveAnswered}
+            liveRoute={liveRoute}
+          />
         )}
         <div ref={endRef} className="messages-end" />
       </div>

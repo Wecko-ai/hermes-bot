@@ -56,6 +56,10 @@ describe('message list paint', () => {
     expect(html.match(/class="message /g)?.length).toBe(500)
     expect(windowHtml.match(/class="message /g)?.length).toBe(24)
     expect(ms).toBeGreaterThan(0)
+    console.info(`[message-list-bench] 500-row=${ms} ms, 24-row-window=${windowMs} ms`)
+    // Generous CI-safe paint budgets to catch O(n^2) regressions without flaking on slow runners.
+    expect(ms).toBeLessThan(2_000)
+    expect(windowMs).toBeLessThan(250)
     // The conversation-open bench reads this file. It is not a pass/fail budget.
     const { writeFileSync } = await import('node:fs')
     writeFileSync('/tmp/conv-cache-render-ms.txt', `${ms} ${windowMs}\n`)

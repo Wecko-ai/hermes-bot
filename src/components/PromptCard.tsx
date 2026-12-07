@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
 import { ArrowUp, Check, MessageCircleQuestion, ShieldCheck } from 'lucide-react'
 import type { PendingPrompt } from '../lib/hermes'
-import { CHOICE_LABELS } from './ServerRequestDialog'
+import { CHOICE_LABELS } from '../lib/request-labels'
 
 interface PromptCardProps {
   prompt: PendingPrompt

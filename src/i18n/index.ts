@@ -2,25 +2,24 @@ import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 // One catalog file per area of the app and per language: locales/<language>/<area>.json.
-// Each file holds its own top-level keys (`sidebar`, `composer`…); English is the reference.
-type Catalog = Record<string, unknown>
-const files = import.meta.glob<Catalog>('./locales/*/*.json', { eager: true, import: 'default' })
+// Each language barrel is dynamically imported so only the active locale ships in the boot chunk.
+export type Catalog = Record<string, unknown>
 
 export function buildResources(entries: Record<string, Catalog>) {
-  const resources: Record<string, { translation: Catalog }> = {}
+  const result: Record<string, { translation: Catalog }> = {}
   for (const [file, catalog] of Object.entries(entries)) {
     const language = /\/locales\/([a-z]{2})\//.exec(file)?.[1]
     if (!language) continue
-    resources[language] ??= { translation: {} }
+    result[language] ??= { translation: {} }
     for (const [key, value] of Object.entries(catalog)) {
-      if (key in resources[language].translation) throw new Error(`i18n: key ${key} defined twice for ${language}`)
-      resources[language].translation[key] = value
+      if (key in result[language].translation) throw new Error(`i18n: key ${key} defined twice for ${language}`)
+      result[language].translation[key] = value
     }
   }
-  return resources
+  return result
 }
 
-export const resources = buildResources(files)
+export const resources: Record<string, { translation: Catalog }> = {}
 
 /** Interface languages. English is the reference catalog: every key exists there first. */
 export const LANGUAGES = ['system', 'en', 'fr'] as const
@@ -44,11 +43,40 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
 })
 
-export function applyLanguage(choice: LanguageChoice) {
+const localeLoaders: Record<Language, () => Promise<{ default: Catalog }>> = {
+  en: () => import('./locales/en/index'),
+  fr: () => import('./locales/fr/index'),
+}
+
+const loadingLocales = new Map<Language, Promise<void>>()
+
+export function loadLanguage(language: Language): Promise<void> {
+  if (resources[language] && i18n.hasResourceBundle(language, 'translation')) {
+    return Promise.resolve()
+  }
+  const existing = loadingLocales.get(language)
+  if (existing) return existing
+  const pending = localeLoaders[language]().then((mod) => {
+    const catalog = mod.default
+    resources[language] = { translation: catalog }
+    i18n.addResourceBundle(language, 'translation', catalog, true, true)
+  }).finally(() => {
+    loadingLocales.delete(language)
+  })
+  loadingLocales.set(language, pending)
+  return pending
+}
+
+export function applyLanguage(choice: LanguageChoice): Promise<Language> {
   const language = resolveLanguage(choice)
-  if (i18n.language !== language) void i18n.changeLanguage(language)
-  if (typeof document !== 'undefined') document.documentElement.lang = language
-  return language
+  const syncDoc = () => {
+    if (typeof document !== 'undefined') document.documentElement.lang = language
+  }
+  return loadLanguage(language).then(async () => {
+    if (i18n.language !== language) await i18n.changeLanguage(language)
+    syncDoc()
+    return language
+  })
 }
 
 /** Locale for dates and numbers, following the interface language. */

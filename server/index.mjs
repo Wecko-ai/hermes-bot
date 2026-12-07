@@ -8,15 +8,10 @@ import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { browserTurnCommand, readBrowserTurns } from './browser-turn.mjs'
-import { createRemoteCua } from './remote-cua.mjs'
-import { createComputerPanelService } from './computer-panel/service.mjs'
-import { ComputerPanelError } from './computer-panel/errors.mjs'
 import configModule from './config.cjs'
 import { attachGatewayUpgrade } from './gateway-upgrade.mjs'
 import { DOCUMENT_TEXT_MAX_BYTES, IMAGE_MAX_BYTES, createByteCap, forwardRequestHeaders, isApiPath, readCappedText, relayLimitStatus, staticCacheControl } from './http-limits.mjs'
 import { createLocalGateway } from './local-gateway.mjs'
-import { createModelProbe } from './model-probe.mjs'
-import { createModelScores } from './model-scores.mjs'
 import { installProcessGuards } from './process-guards.mjs'
 import { createSessionStore, credentialsForRestore } from './sessions.mjs'
 import { SHARED_SETTINGS_MAX_BYTES, SHARED_SETTINGS_PATH, relaySharedSettingsGet, relaySharedSettingsPut, sharedSettingsFrom, sharedSettingsText, parseSharedSettings, withKeptCompaction, withPublishedAutoRouter } from './shared-settings.mjs'
@@ -25,28 +20,15 @@ import {
   MEMORY_BODY_MAX_BYTES, MEMORY_ENTRY_MAX_BYTES, MEMORY_TYPES, ensureStore, filePath, memoryDir, memoryType, parseMemoryFile,
   removeEntry, searchEntries, summarizeForTurn, upsertEntry,
 } from './shared-memory.mjs'
-import { listSkillsCatalog, skillToggleBody } from './skills-catalog.mjs'
 import {
   PROFILE_SLUG, SOUL_MAX_BYTES, TEMPLATE_MAX_BYTES, diffLines, exportTemplate, importTemplateBody, modelFromConfig,
   soulPath, toolsetsBody, toolsetsFromConfig,
 } from './bot-profile.mjs'
-import {
-  backupPath, channelStatusFromKeys, configPatchFor, envKeysPresent, mergeEnvText, profileConfigPath, profileEnvPath,
-  validateChannelEnvBody, validateChannelRequest,
-} from './channels.mjs'
 import { createPushRelay } from './push-relay.mjs'
 import { pushAccountId } from './push-account.mjs'
 import { loadUiLayout, normalizeUiLayout, saveUiLayout } from './ui-layout.mjs'
 import { postVaultLogout, reduceVaultPoll, selectVaultToken, vaultRequestHeaders } from './vault-client.mjs'
 import { previewSchedule } from './cron-schedule.mjs'
-import { createMissingEmailAdapter } from './routine-events/email-adapter.mjs'
-import { fireRoutineWithExtra } from './routine-events/fire.mjs'
-import { createRoutineEventHandlers } from './routine-events/handlers.mjs'
-import { createRoutineEventStore, EVENT_ONLY_SCHEDULE } from './routine-events/store.mjs'
-import { startEmailWatcher } from './routine-events/watcher.mjs'
-import { loadConnectorsCatalog } from './connectors-catalog.mjs'
-import { aggregateAnalytics, estimateQuotas, profilesFromQuery } from './usage-global.mjs'
-import { PagesLibrary } from './pages-library.mjs'
 import { createAutoRouter, resolveAutoRouterPaths } from './auto-router/decide.mjs'
 import { publishAutoRouterFiles, publicAutoRouter, publishedTableReady } from './auto-router/publish.mjs'
 import { appendRoutingLog, readRoutingLog, sanitizeLogEntry, summarizeRoutingLog } from './auto-router/log.mjs'
@@ -63,7 +45,10 @@ const THUMB_DIR = path.join(CONFIG.dataDir, 'thumbs')
 const convCache = createConvCache(path.join(CONFIG.dataDir, 'conv-cache'))
 const SHARED_MEMORY_DIR = memoryDir(CONFIG.sharedMemory.dir, CONFIG.dataDir)
 void ensureStore(SHARED_MEMORY_DIR).catch(() => {})
-const pagesLibrary = new PagesLibrary(CONFIG.pagesLibraryDir)
+let pagesLibraryPromise
+function getPagesLibrary() {
+  return (pagesLibraryPromise ??= import('./pages-library.mjs').then(({ PagesLibrary }) => new PagesLibrary(CONFIG.pagesLibraryDir)))
+}
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.PORT || 4330)
 const HERMES_ORIGIN = CONFIG.gatewayOrigin
@@ -71,16 +56,36 @@ const HERMES_BROWSER_ORIGIN = CONFIG.browserOrigin
 const BROWSER_TURN_COMMAND = browserTurnCommand(CONFIG.browserTurn)
 const CHROME_TEAMS_FILE = process.env.HERMESBOT_CHROME_TEAMS || path.join(os.homedir(), '.config', 'chrome-teams.json')
 // Take over / hand back for a Mac a bot drives over SSH (hermes-plugins/remote-cua): the plugin's own lease.
-const remoteCua = createRemoteCua({ hermesRoot: CONFIG.hermesHome })
+let remoteCuaPromise
+function getRemoteCua() {
+  return (remoteCuaPromise ??= import('./remote-cua.mjs').then(({ createRemoteCua }) => createRemoteCua({ hermesRoot: CONFIG.hermesHome })))
+}
 const REMOTE_STEER_TAKE = '[HermesBot] The user took control of the remote Mac you drive with computer_use. Do not use computer_use until they hand it back; computer_use is refused with human_has_control meanwhile.'
 const REMOTE_STEER_RELEASE = '[HermesBot] The user handed the remote Mac back. Take a fresh screenshot before you click or type: the screen may have changed.'
-const computerPanel = createComputerPanelService({
-  enabled: CONFIG.computerPanel.enabled,
-  chromeTeamsFile: CHROME_TEAMS_FILE,
-  chromeTeams: CONFIG.computerPanel.cdpOrigin ? null : undefined,
-  cdpOrigin: CONFIG.computerPanel.cdpOrigin || process.env.HERMESBOT_COMPUTER_CDP_ORIGIN || '',
-  browserTurnCommand: BROWSER_TURN_COMMAND,
-})
+let computerPanelPromise
+function getComputerPanel() {
+  return (computerPanelPromise ??= Promise.all([
+    import('./computer-panel/service.mjs'),
+    import('./computer-panel/errors.mjs'),
+  ]).then(([{ createComputerPanelService }, { ComputerPanelError }]) => ({
+    service: createComputerPanelService({
+      enabled: CONFIG.computerPanel.enabled,
+      chromeTeamsFile: CHROME_TEAMS_FILE,
+      chromeTeams: CONFIG.computerPanel.cdpOrigin ? null : undefined,
+      cdpOrigin: CONFIG.computerPanel.cdpOrigin || process.env.HERMESBOT_COMPUTER_CDP_ORIGIN || '',
+      browserTurnCommand: BROWSER_TURN_COMMAND,
+    }),
+    ComputerPanelError,
+  })))
+}
+let channelsModPromise
+const getChannelsMod = () => (channelsModPromise ??= import('./channels.mjs'))
+let skillsModPromise
+const getSkillsMod = () => (skillsModPromise ??= import('./skills-catalog.mjs'))
+let connectorsModPromise
+const getConnectorsMod = () => (connectorsModPromise ??= import('./connectors-catalog.mjs'))
+let usageGlobalModPromise
+const getUsageGlobalMod = () => (usageGlobalModPromise ??= import('./usage-global.mjs'))
 const HERMES_WS_ORIGIN = HERMES_ORIGIN.replace(/^http/, 'ws')
 const DEVELOPMENT = process.env.NODE_ENV !== 'production'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -108,6 +113,7 @@ async function quotasForAutoRouter(request, profileSlugs) {
     autoRouterQuotaCache = { at: now, quotas: [] }
     return []
   }
+  const { aggregateAnalytics, estimateQuotas, profilesFromQuery } = await getUsageGlobalMod()
   const profiles = profilesFromQuery(Array.isArray(profileSlugs) ? profileSlugs.join(',') : String(profileSlugs || ''))
   const roster = profiles.length ? profiles : []
   if (!roster.length) {
@@ -148,7 +154,6 @@ const LOCAL_ORIGINS = new Set([
 // A Hermes gateway without a password, its default setup on one machine: see local-gateway.mjs.
 const localGateway = createLocalGateway({ gatewayOrigin: HERMES_ORIGIN, hermesHome: CONFIG.hermesHome })
 const pushRelay = createPushRelay({ relayUrl: CONFIG.push?.relayUrl || '', secretCommand: CONFIG.push?.secretCommand || null })
-const routineEventStore = createRoutineEventStore(CONFIG.dataDir)
 async function fetchGatewayForEvents(route, options = {}) {
   const check = await localGateway.check()
   if (check?.ok) return localGateway.fetch(route, options)
@@ -160,23 +165,38 @@ async function fetchGatewayForEvents(route, options = {}) {
   return localGateway.fetch(route, options)
 }
 
-const routineEvents = createRoutineEventHandlers({
-  store: routineEventStore,
-  fetchGateway: fetchGatewayForEvents,
-  host: HOST,
-  port: PORT,
-  enabled: CONFIG.routines?.eventTriggers === true,
-})
-const emailWatcher = CONFIG.routines?.eventTriggers === true
-  ? startEmailWatcher({
-    store: routineEventStore,
-    adapter: createMissingEmailAdapter(),
-    fire: fireRoutineWithExtra,
+let routineEventsPromise
+function getRoutineEvents() {
+  return (routineEventsPromise ??= Promise.all([
+    import('./routine-events/handlers.mjs'),
+    import('./routine-events/store.mjs'),
+  ]).then(([{ createRoutineEventHandlers }, { createRoutineEventStore }]) => createRoutineEventHandlers({
+    store: createRoutineEventStore(CONFIG.dataDir),
     fetchGateway: fetchGatewayForEvents,
-    pollMs: 60_000,
-  })
-  : null
-emailWatcher?.start()
+    host: HOST,
+    port: PORT,
+    enabled: CONFIG.routines?.eventTriggers === true,
+  })))
+}
+
+let emailWatcher = null
+if (CONFIG.routines?.eventTriggers === true) {
+  void Promise.all([
+    import('./routine-events/email-adapter.mjs'),
+    import('./routine-events/fire.mjs'),
+    import('./routine-events/store.mjs'),
+    import('./routine-events/watcher.mjs'),
+  ]).then(([{ createMissingEmailAdapter }, { fireRoutineWithExtra }, { createRoutineEventStore }, { startEmailWatcher }]) => {
+    emailWatcher = startEmailWatcher({
+      store: createRoutineEventStore(CONFIG.dataDir),
+      adapter: createMissingEmailAdapter(),
+      fire: fireRoutineWithExtra,
+      fetchGateway: fetchGatewayForEvents,
+      pollMs: 60_000,
+    })
+    emailWatcher.start()
+  }).catch(() => {})
+}
 // Signing in without a password needs a proof that the caller is the person who runs this server: any
 // process of any account on this machine can reach this port. The desktop app gives its key to its own
 // window. Started by hand, the server prints a sign-in link that carries the key.
@@ -724,6 +744,7 @@ async function handleSkills(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   const profile = String(url.searchParams.get('profile') || '').trim()
   if (request.method === 'GET') {
+    const { listSkillsCatalog } = await getSkillsMod()
     const catalog = await listSkillsCatalog({ hermesHome: CONFIG.hermesHome, repoSkillsDir: REPO_SKILLS_DIR, profile: PROFILE_SLUG.test(profile) ? profile : '' })
     let disabled = []
     if (PROFILE_SLUG.test(profile)) {
@@ -742,6 +763,7 @@ async function handleSkills(request, response, url) {
   const config = await readProfileConfig(request, slug).catch(() => null)
   if (!config) return json(response, 502, { error: 'profile_unreadable' })
   const disabled = Array.isArray(config.skills?.disabled) ? config.skills.disabled : []
+  const { skillToggleBody } = await getSkillsMod()
   const payload = skillToggleBody({ disabled, skillId: body.skillId, enabled: body.enabled === true })
   if (!payload) return json(response, 400, { error: 'invalid_skill' })
   await writeProfileConfig(request, slug, payload)
@@ -832,6 +854,7 @@ async function handleCronWrite(request, response, url) {
     const match = route.match(/^cron\/jobs\/([A-Za-z0-9_-]+)$/)
     if (match) {
       const profile = url.searchParams.get('profile') || ''
+      const routineEvents = await getRoutineEvents()
       await routineEvents.removeJob(profile, match[1]).catch(() => {})
     }
   }
@@ -845,6 +868,7 @@ async function handleRoutineEventsList(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   const profile = url.searchParams.get('profile') || ''
+  const routineEvents = await getRoutineEvents()
   return json(response, 200, await routineEvents.listBindings(profile))
 }
 
@@ -855,6 +879,7 @@ async function handleRoutineEventsBind(request, response) {
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   const body = await bodyJson(request, 64_000)
   try {
+    const routineEvents = await getRoutineEvents()
     return json(response, 200, await routineEvents.bind(request, body))
   } catch {
     return json(response, 400, { error: 'invalid_binding' })
@@ -867,6 +892,7 @@ async function handleRoutineEventsRegenerate(request, response) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   const body = await bodyJson(request, 4096)
+  const routineEvents = await getRoutineEvents()
   const result = await routineEvents.regenerate(String(body.hookId || ''))
   if (result.error) return json(response, 404, result)
   return json(response, 200, result)
@@ -878,11 +904,14 @@ async function handleRoutineEventRuns(request, response, url) {
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   const profile = url.searchParams.get('profile') || ''
   const jobId = url.searchParams.get('jobId') || ''
+  const routineEvents = await getRoutineEvents()
   return json(response, 200, await routineEvents.runs(profile, jobId))
 }
 
 async function handleRoutineWebhook(request, response, hookId) {
+  if (CONFIG.routines?.eventTriggers !== true) return json(response, 404, { error: 'not_found' })
   try {
+    const routineEvents = await getRoutineEvents()
     const result = await routineEvents.handleWebhook(request, hookId)
     return json(response, result.status, result.body)
   } catch (error) {
@@ -926,6 +955,7 @@ async function handleConnectorsCatalog(response) {
   if (!CONFIG.connectors?.enabled) return json(response, 403, { error: 'connectors_disabled' })
   const now = Date.now()
   if (!catalogCache || now - catalogCacheAt > 60_000) {
+    const { loadConnectorsCatalog } = await getConnectorsMod()
     catalogCache = await loadConnectorsCatalog(CONFIG.connectors.optionalMcpsDir)
     catalogCacheAt = now
   }
@@ -1187,23 +1217,30 @@ async function relayFile(request, response, target, route, policyHeaders, maxByt
 // Local OpenAI-compatible servers (oMLX, Splash): installed models, listed for the model picker.
 const OMLX_ORIGIN = CONFIG.omlxOrigin
 const SPLASH_ORIGIN = CONFIG.splashOrigin
-const modelProbe = createModelProbe({ probes: CONFIG.modelProbes })
+let modelProbePromise
+function getModelProbe() {
+  return (modelProbePromise ??= import('./model-probe.mjs').then(({ createModelProbe }) => createModelProbe({ probes: CONFIG.modelProbes })))
+}
 // LLM Stats scores: trusted private key command, then environment or macOS Keychain.
 // Tests only (never in production): a local stand-in for the API.
 const testScoresOrigin = DEVELOPMENT && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.HERMESBOT_TEST_SCORES_ORIGIN || '') ? process.env.HERMESBOT_TEST_SCORES_ORIGIN : undefined
-const modelScores = createModelScores({
-  apiOrigin: testScoresOrigin,
-  cacheFile: path.join(CONFIG.dataDir, 'llm-stats-scores-cache.json'),
-  snapshotFile: CONFIG.llmStats.snapshotPath,
-  keyCommand: CONFIG.llmStats.keyCommand,
-  env: process.env,
-})
+let modelScoresPromise
+function getModelScores() {
+  return (modelScoresPromise ??= import('./model-scores.mjs').then(({ createModelScores }) => createModelScores({
+    apiOrigin: testScoresOrigin,
+    cacheFile: path.join(CONFIG.dataDir, 'llm-stats-scores-cache.json'),
+    snapshotFile: CONFIG.llmStats.snapshotPath,
+    keyCommand: CONFIG.llmStats.keyCommand,
+    env: process.env,
+  })))
+}
 
 async function handleModelScores(request, response, url) {
   // A real HermesBot session only: the list is the user's own data.
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   if (url.pathname === '/api/model-scores/key') return json(response, 410, { error: 'key_management_removed' })
   if (request.method !== 'GET') return json(response, 405, { error: 'method_not_allowed' })
+  const modelScores = await getModelScores()
   return json(response, 200, await modelScores.get())
 }
 const LOCAL_MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/
@@ -1260,6 +1297,7 @@ async function handleModelProbe(request, response) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   let body
   try { body = await bodyJson(request, 4_096) } catch { return json(response, 400, { error: 'invalid_body' }) }
+  const modelProbe = await getModelProbe()
   const result = await modelProbe.check(body?.model)
   if (result.invalid) return json(response, 400, { error: 'invalid_model' })
   return json(response, 200, result)
@@ -1375,6 +1413,7 @@ async function handleUsageGlobal(request, response, url) {
   if (!CONFIG.features.usageGlobal) return json(response, 404, { error: 'not_found' })
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   const days = Math.min(90, Math.max(1, Number(url.searchParams.get('days')) || 30))
+  const { aggregateAnalytics, estimateQuotas, profilesFromQuery } = await getUsageGlobalMod()
   const profiles = profilesFromQuery(url.searchParams.get('profiles'))
   if (!profiles.length) return json(response, 400, { error: 'invalid_profiles' })
   const results = await Promise.all(profiles.map(async (profile) => {
@@ -1395,6 +1434,7 @@ async function handleUsageGlobal(request, response, url) {
 async function handlePagesLibrary(request, response, url) {
   if (!CONFIG.features.pagesLibrary) return json(response, 404, { error: 'not_found' })
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
+  const pagesLibrary = await getPagesLibrary()
   if (request.method === 'GET') {
     const profile = url.searchParams.get('profile') || ''
     if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(profile)) return json(response, 400, { error: 'invalid_profile' })
@@ -1531,26 +1571,27 @@ function computerPanelSlug(url) {
   return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(slug) ? slug : ''
 }
 
-function handleComputerPanelError(response, error) {
-  if (error instanceof ComputerPanelError) return json(response, error.status, { error: error.code })
+function handleComputerPanelError(response, error, ComputerPanelError) {
+  if (ComputerPanelError && error instanceof ComputerPanelError) return json(response, error.status, { error: error.code })
   return json(response, 502, { error: 'computer_panel_unavailable' })
 }
 
 async function handleComputerPanelStatus(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
   const slug = computerPanelSlug(url)
   if (!slug) return json(response, 400, { error: 'invalid_request' })
+  const { service, ComputerPanelError } = await getComputerPanel()
   try {
-    return json(response, 200, await computerPanel.statusForBot(slug))
+    return json(response, 200, await service.statusForBot(slug))
   } catch (error) {
-    return handleComputerPanelError(response, error)
+    return handleComputerPanelError(response, error, ComputerPanelError)
   }
 }
 
 async function handleComputerPanelStream(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
   const slug = computerPanelSlug(url)
   if (!slug) return json(response, 400, { error: 'invalid_request' })
   response.writeHead(200, {
@@ -1558,11 +1599,12 @@ async function handleComputerPanelStream(request, response, url) {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   })
+  const { service, ComputerPanelError } = await getComputerPanel()
   let detach = () => {}
   try {
-    ({ detach } = await computerPanel.attachStream(slug, response))
+    ({ detach } = await service.attachStream(slug, response))
   } catch (error) {
-    return handleComputerPanelError(response, error)
+    return handleComputerPanelError(response, error, ComputerPanelError)
   }
   const heartbeat = setInterval(() => response.write(': keepalive\n\n'), 20_000)
   heartbeat.unref()
@@ -1574,54 +1616,58 @@ async function handleComputerPanelStream(request, response, url) {
 
 async function handleComputerPanelTakeover(request, response) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
   if (request.method === 'POST' && !LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   let body
   try { body = await bodyJson(request) } catch { return json(response, 400, { error: 'invalid_request' }) }
   const slug = computerPanelSlug(new URL(`http://local/?bot=${body.bot || ''}`))
   if (!slug || typeof body.active !== 'boolean') return json(response, 400, { error: 'invalid_request' })
+  const { service, ComputerPanelError } = await getComputerPanel()
   try {
-    return json(response, 200, { bot: slug, ...(await computerPanel.setTakeover(slug, body.active)) })
+    return json(response, 200, { bot: slug, ...(await service.setTakeover(slug, body.active)) })
   } catch (error) {
-    return handleComputerPanelError(response, error)
+    return handleComputerPanelError(response, error, ComputerPanelError)
   }
 }
 
 async function handleComputerPanelInput(request, response) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   let body
   try { body = await bodyJson(request, 4096) } catch { return json(response, 400, { error: 'invalid_request' }) }
   const slug = computerPanelSlug(new URL(`http://local/?bot=${body.bot || ''}`))
   if (!slug || typeof body.kind !== 'string') return json(response, 400, { error: 'invalid_request' })
+  const { service, ComputerPanelError } = await getComputerPanel()
   try {
-    return json(response, 200, await computerPanel.forwardInput(slug, body))
+    return json(response, 200, await service.forwardInput(slug, body))
   } catch (error) {
-    return handleComputerPanelError(response, error)
+    return handleComputerPanelError(response, error, ComputerPanelError)
   }
 }
 
 async function handleComputerPanelPages(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  const { service, ComputerPanelError } = await getComputerPanel()
   if (request.method === 'GET') {
     const slug = computerPanelSlug(url)
     if (!slug) return json(response, 400, { error: 'invalid_request' })
-    try { return json(response, 200, await computerPanel.pagesForBot(slug)) } catch (error) { return handleComputerPanelError(response, error) }
+    try { return json(response, 200, await service.pagesForBot(slug)) } catch (error) { return handleComputerPanelError(response, error, ComputerPanelError) }
   }
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   let body
   try { body = await bodyJson(request, 1024) } catch { return json(response, 400, { error: 'invalid_request' }) }
   const slug = computerPanelSlug(new URL(`http://local/?bot=${encodeURIComponent(String(body.bot || ''))}`))
   if (!slug || typeof body.targetId !== 'string' || body.targetId.length > 128) return json(response, 400, { error: 'invalid_request' })
-  try { return json(response, 200, await computerPanel.selectPage(slug, body.targetId)) } catch (error) { return handleComputerPanelError(response, error) }
+  try { return json(response, 200, await service.selectPage(slug, body.targetId)) } catch (error) { return handleComputerPanelError(response, error, ComputerPanelError) }
 }
 
 async function handleComputerPanelRemote(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
   try {
+    const remoteCua = await getRemoteCua()
     if (request.method === 'GET') {
       const slug = computerPanelSlug(url)
       if (!slug) return json(response, 400, { error: 'invalid_request' })
@@ -1643,10 +1689,11 @@ async function handleComputerPanelRemote(request, response, url) {
 
 async function handleComputerPanelControl(request, response, url) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
-  if (!computerPanel.enabled) return json(response, 404, { error: 'not_found' })
+  if (!CONFIG.computerPanel.enabled) return json(response, 404, { error: 'not_found' })
   const slug = computerPanelSlug(url)
   if (!slug) return json(response, 400, { error: 'invalid_request' })
-  return json(response, 200, { bot: slug, ...computerPanel.controlFlag(slug) })
+  const { service } = await getComputerPanel()
+  return json(response, 200, { bot: slug, ...service.controlFlag(slug) })
 }
 
 async function handleChannelStatus(request, response, url) {
@@ -1654,6 +1701,7 @@ async function handleChannelStatus(request, response, url) {
   const profile = url.searchParams.get('profile') || ''
   if (!PROFILE_SLUG.test(profile)) return json(response, 400, { error: 'invalid_profile' })
   try {
+    const { channelStatusFromKeys, envKeysPresent, profileEnvPath } = await getChannelsMod()
     const envPath = profileEnvPath(CONFIG.hermesHome, profile)
     const upstream = await hermesFetch(request, `/api/fs/read-text?${new URLSearchParams({ path: envPath, profile })}`)
     const text = upstream.ok ? await upstream.text() : ''
@@ -1670,6 +1718,7 @@ async function handleChannelApply(request, response) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   if (!CONFIG.channels.wizardWrites) return json(response, 403, { error: 'channels_read_only' })
+  const { backupPath, configPatchFor, profileConfigPath, validateChannelRequest } = await getChannelsMod()
   const body = await bodyJson(request, 4096)
   const parsed = validateChannelRequest(body)
   if (!parsed) return json(response, 400, { error: 'invalid_channels_apply' })
@@ -1693,6 +1742,7 @@ async function handleChannelEnv(request, response) {
   if (!browserSession(request)) return json(response, 401, { error: 'unauthenticated' })
   if (!LOCAL_ORIGINS.has(request.headers.origin)) return json(response, 403, { error: 'forbidden_origin' })
   if (!CONFIG.channels.wizardWrites) return json(response, 403, { error: 'channels_read_only' })
+  const { backupPath, mergeEnvText, profileEnvPath, validateChannelEnvBody } = await getChannelsMod()
   const body = await bodyJson(request, 32_768)
   const parsed = validateChannelEnvBody(body)
   if (!parsed) return json(response, 400, { error: 'invalid_channels_env' })

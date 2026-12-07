@@ -11,7 +11,10 @@ import { documentUrl, openableDocument, type MediaRef } from '../lib/media'
 /** What is kept of a transcript on screen: its end, where the child is now. */
 const TAIL_CHARS = 4000
 /** A finished child stays this long in the chat, the time to see it end; the Subagents tab keeps it. */
-const FINISHED_LINGER_MS = 8_000
+const FINISHED_LINGER_MS = (() => {
+  const raw = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('e2e_linger')) : NaN
+  return Number.isFinite(raw) && raw >= 100 && raw <= 60_000 ? raw : 8_000
+})()
 
 interface SubagentsPanelProps {
   entries: SubagentEntry[]

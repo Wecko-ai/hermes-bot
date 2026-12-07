@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ComponentProps, type DragEvent, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type ComponentProps, type DragEvent, type ReactNode } from 'react'
+import { lazyNamed } from '../lib/lazy'
 import { useTranslation } from 'react-i18next'
 import { Menu, PanelRight, Search, Upload, X } from 'lucide-react'
 import type { Bot, ChatMessage } from '../types'
@@ -12,7 +13,7 @@ import { useSettings } from '../lib/settings'
 import { Composer, type ComposerHandle } from './Composer'
 import { PromptCard } from './PromptCard'
 import type { PendingPrompt } from '../lib/hermes'
-import { SubagentsPanel } from './SubagentsPanel'
+const SubagentsPanel = lazyNamed(() => import('./SubagentsPanel'), 'SubagentsPanel')
 import type { SubagentEntry } from '../lib/subagent-history'
 import { backgroundSummary, type SubagentTail } from '../lib/background'
 import { isImeComposition } from '../lib/keyboard'
@@ -23,8 +24,8 @@ interface ChatViewProps {
   bot: Bot
   bots: Bot[]
   messages: ChatMessage[]
-  streaming: string
-  streamKey: string
+  streaming?: string
+  streamKey?: string
   running: boolean
   activity: string
   workText: string
@@ -202,7 +203,11 @@ export function ChatView(props: ChatViewProps) {
         trailing={props.hidden ? undefined : props.emailDrafts}
       />
       {!props.hidden && props.voiceOverlay}
-      {!props.hidden && <SubagentsPanel key={bot.slug} entries={props.subagents} profile={bot.slug} processes={props.processes} onLoadTail={props.onLoadSubagentTail} onOpenHistory={props.onOpenSubagentHistory} onOpenDocument={(media) => props.onOpenDocument(bot.slug, media)} />}
+      {!props.hidden && (props.subagents.length > 0 || props.processes > 0) && (
+        <Suspense fallback={null}>
+          <SubagentsPanel key={bot.slug} entries={props.subagents} profile={bot.slug} processes={props.processes} onLoadTail={props.onLoadSubagentTail} onOpenHistory={props.onOpenSubagentHistory} onOpenDocument={(media) => props.onOpenDocument(bot.slug, media)} />
+        </Suspense>
+      )}
       {props.prompts[0] && !props.hidden && (
         <div className="prompt-dock">
           <PromptCard key={props.prompts[0].promptId} prompt={props.prompts[0]} botName={bot.name} onAnswer={props.onAnswerPrompt} />
