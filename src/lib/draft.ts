@@ -52,20 +52,20 @@ export function parseDraftBlock(source: string): MessageDraft | null {
 export const canSendDraft = (draft: MessageDraft) =>
   Boolean(draft.id.trim()) && CHANNELS.has(draft.channel) && Boolean(draft.recipient.trim()) && Boolean(draft.text.trim())
 
-export const APPROVED_DRAFT_INSTRUCTION = 'Approved draft: send exactly what appears on the card, once, using the outbound skill for this channel.'
+const APPROVED_DRAFT_INSTRUCTION = 'Approved draft: send exactly what appears on the card, once, using the outbound skill for this channel.'
 
 export function withoutDraftInstruction(content: string): string {
   if (!content.startsWith(APPROVED_DRAFT_INSTRUCTION)) return content
   return content.slice(APPROVED_DRAFT_INSTRUCTION.length).replace(/^\n+/, '')
 }
 
-export async function draftDigest(draft: MessageDraft) {
+async function draftDigest(draft: MessageDraft) {
   const canonical = [draft.channel, draft.recipient, draft.thread, draft.attachments, normalizedBody(draft.text)].map(oneLine).join('\n').normalize('NFC')
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical))
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export async function approvedDraftDocument(draft: MessageDraft): Promise<string> {
+async function approvedDraftDocument(draft: MessageDraft): Promise<string> {
   return [
     `Id: ${oneLine(draft.id)}`,
     `Channel: ${draft.channel}`,

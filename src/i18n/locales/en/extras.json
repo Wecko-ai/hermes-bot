@@ -1,6 +1,5 @@
 {
   "channels": {
-    "title": "Channels",
     "pickBot": "Bot profile",
     "readOnly": "Read-only guide. Enable writes in installation config to apply non-secret profile settings.",
     "apply": "Apply safe config",

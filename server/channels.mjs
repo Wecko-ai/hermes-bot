@@ -6,7 +6,7 @@ const PROFILE_SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const ENV_KEY = /^[A-Z][A-Z0-9_]{0,127}$/
 
 /** Keys we look for in a profile `.env` (names only). */
-export const PLATFORM_ENV = {
+const PLATFORM_ENV = {
   telegram: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_ALLOWED_USERS', 'TELEGRAM_HOME_CHANNEL', 'TELEGRAM_REPLY_TO_MODE'],
   slack: ['SLACK_BOT_TOKEN', 'SLACK_APP_TOKEN', 'SLACK_ALLOWED_USERS', 'SLACK_HOME_CHANNEL'],
   imessage: ['BLUEBUBBLES_SERVER_URL', 'BLUEBUBBLES_PASSWORD', 'BLUEBUBBLES_ALLOWED_USERS', 'BLUEBUBBLES_HOME_CHANNEL'],
@@ -83,7 +83,7 @@ export function channelStatusFromKeys(presentKeys) {
   return { platforms, snippet }
 }
 
-export function allowedPlatform(value) {
+function allowedPlatform(value) {
   return value === 'telegram' || value === 'slack' || value === 'imessage' ? value : null
 }
 
@@ -99,7 +99,7 @@ export function validateChannelRequest(body) {
 }
 
 /** Parse `.env` into key/value pairs (values only kept in memory for merge writes, never logged). */
-export function parseEnvText(text) {
+function parseEnvText(text) {
   const lines = typeof text === 'string' ? text.split('\n') : []
   const entries = new Map()
   const order = []

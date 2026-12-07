@@ -10,7 +10,7 @@ interface SecureVaultFormCardProps {
   onDone: (refs: { ref: string }[]) => void
 }
 
-export function SecureVaultFormCard({ block, bot, onDone }: SecureVaultFormCardProps) {
+function SecureVaultFormCard({ block, bot, onDone }: SecureVaultFormCardProps) {
   const { t } = useTranslation()
   const [values, setValues] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)

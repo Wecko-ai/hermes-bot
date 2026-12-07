@@ -1,5 +1,6 @@
 import { cdpOriginForBot } from '../chrome-teams.mjs'
-import { assertLoopbackHttpOrigin, allowedDebuggerSocket } from './cdp-connection.mjs'
+import { assertLoopbackHttpOrigin } from './cdp-connection.mjs'
+import { allowedDebuggerSocket } from '../shared-utils.mjs'
 import { ComputerPanelError } from './errors.mjs'
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/

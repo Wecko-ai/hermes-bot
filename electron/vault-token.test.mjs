@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import vault from './vault-token.cjs'
-
-const { ENV_KEY, adoptEnvironmentVaultToken, currentVaultToken, envWithoutVaultToken, rememberVaultToken } = vault
+import { ENV_KEY, adoptEnvironmentVaultToken, currentVaultToken, envWithoutVaultToken, rememberVaultToken } from './vault-token.cjs'
 
 const TOKEN = 'ab'.repeat(32)
 const previous = globalThis.__hermesBotVaultToken

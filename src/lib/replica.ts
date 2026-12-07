@@ -1,5 +1,3 @@
-import type { ChatMessage } from '../types'
-
 /** How a `session.history` page meets the replica. */
 export type HistorySync = 'full' | 'delta' | 'unchanged' | 'replaced'
 
@@ -9,7 +7,7 @@ export interface HostCapabilities {
   checkedAt?: number
 }
 
-export function rowId(id: string) {
+function rowId(id: string) {
   return /^\d+$/.test(id) ? Number(id) : 0
 }
 
@@ -85,5 +83,3 @@ export function scrollMemory(profile: string) {
 export function setScrollMemory(profile: string, memory: ScrollMemory) {
   scrolls.set(profile, memory)
 }
-
-export type { ChatMessage }

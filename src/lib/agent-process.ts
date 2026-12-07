@@ -101,10 +101,10 @@ function isDshHeadless(words: string[]) {
   return headlessAt >= 0 && words.slice(0, headlessAt).every((word) => word.startsWith('-'))
 }
 const CLAUDE = 'Claude Code'
-export const DSH_TOOL = 'DeepSeek Harness'
-export const AGY_TOOL = 'Antigravity CLI'
-export const AGY_DELEGATE_TOOL = 'Antigravity CLI · Delegate'
-export const isAgyTool = (tool: string | undefined) => tool === AGY_TOOL || tool === AGY_DELEGATE_TOOL
+const DSH_TOOL = 'DeepSeek Harness'
+const AGY_TOOL = 'Antigravity CLI'
+const AGY_DELEGATE_TOOL = 'Antigravity CLI · Delegate'
+const isAgyTool = (tool: string | undefined) => tool === AGY_TOOL || tool === AGY_DELEGATE_TOOL
 export const isStructuredStreamTool = (tool: string | undefined) => tool === DSH_TOOL || isAgyTool(tool)
 
 const isAgyHeadless = (words: string[]) => words.some((word) => word === '-p' || word === '--print' || word === '--prompt')

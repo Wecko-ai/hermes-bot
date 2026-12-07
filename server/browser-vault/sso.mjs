@@ -4,9 +4,9 @@ import { BrowserVaultError } from './errors.mjs'
  * Federated sign-in ("Continue with Google", Apple, Microsoft). A site the user reaches this way
  * has no password of its own: the vault tells the bot to use that button instead of asking for one.
  */
-export const SSO_PROVIDERS = ['google', 'apple', 'microsoft']
+const SSO_PROVIDERS = ['google', 'apple', 'microsoft']
 
-export const SSO_NAMES = { google: 'Google', apple: 'Apple', microsoft: 'Microsoft' }
+const SSO_NAMES = { google: 'Google', apple: 'Apple', microsoft: 'Microsoft' }
 
 // The providers' own sign-in pages: there, the credentials asked for are the provider account's.
 const ACCOUNT_HOSTS = {

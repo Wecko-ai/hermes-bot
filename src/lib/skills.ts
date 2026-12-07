@@ -9,7 +9,7 @@ export interface SkillItem {
   description: string
 }
 
-export interface SkillsCatalog {
+interface SkillsCatalog {
   shared: SkillItem[]
   profile: SkillItem[]
   disabled: string[]

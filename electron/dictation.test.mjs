@@ -1,8 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import dictationModule from './dictation.cjs'
-
-const { createDictation, listenArguments, parseEvent, parseProbe, validLocale, lineReader } = dictationModule
+import { createDictation, listenArguments, parseEvent, parseProbe, validLocale, lineReader } from './dictation.cjs'
 
 /** A child process stand-in: the test writes its stdout and reads what it got on stdin. */
 function fakeChild() {

@@ -1,28 +1,8 @@
-import { execFile } from 'node:child_process'
-import path from 'node:path'
+import { execSecret, validCommand } from './shared-utils.mjs'
 
-const SECRET_OUTPUT_MAX_BYTES = 4096
-const SECRET_COMMAND_TIMEOUT_MS = 15_000
 const DEFAULT_DEBOUNCE_MS = 2_500
 const TITLE_MAX = 120
 const BODY_MAX = 200
-
-function execSecret(command, timeout = SECRET_COMMAND_TIMEOUT_MS) {
-  return new Promise((resolve) => {
-    execFile(command[0], command.slice(1), {
-      timeout,
-      maxBuffer: SECRET_OUTPUT_MAX_BYTES,
-      windowsHide: true,
-      shell: false,
-    }, (error, stdout) => resolve(error ? '' : String(stdout || '').trim()))
-  })
-}
-
-function validCommand(value) {
-  return Array.isArray(value) && value.length > 0 && value.length <= 32
-    && value.every((argument) => typeof argument === 'string' && argument.trim().length > 0 && argument.length <= 128)
-    && path.isAbsolute(value[0]) ? value : null
-}
 
 function relayOrigin(relayUrl) {
   const text = typeof relayUrl === 'string' ? relayUrl.trim() : ''

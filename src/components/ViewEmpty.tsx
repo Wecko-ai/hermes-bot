@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type ViewEmptyVariant = 'hero' | 'panel' | 'inline'
+type ViewEmptyVariant = 'hero' | 'panel' | 'inline'
 
 interface ViewEmptyProps {
   variant?: ViewEmptyVariant

@@ -1,4 +1,4 @@
-export interface WalletCard {
+interface WalletCard {
   id: string
   type: 'card'
   label: string
@@ -8,7 +8,7 @@ export interface WalletCard {
   bots: string[]
 }
 
-export interface WalletAddress {
+interface WalletAddress {
   id: string
   type: 'address'
   label: string

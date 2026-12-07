@@ -21,7 +21,7 @@ const RESERVED = new Set(['all', 'everyone', 'user', 'default', 'hermes'])
 const NOTE_START = '[@mentions resolved from the Bot Mode roster'
 
 /** Forms of a name: `“Dr. Foo”` gives `dr-foo` (what autocomplete inserts) and `drfoo`. */
-export function mentionNameForms(value: string) {
+function mentionNameForms(value: string) {
   const name = value.trim().toLowerCase()
   if (!name) return []
   const slug = name.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')

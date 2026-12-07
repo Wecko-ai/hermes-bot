@@ -6,7 +6,7 @@ import { childEnv } from './child-env.mjs'
 const execFileAsync = promisify(execFile)
 
 /** The arbiter hands a turn held longer than this to the next bot in line: past it, the holder is gone. */
-export const BROWSER_TURN_MAX_MINUTES = 45
+const BROWSER_TURN_MAX_MINUTES = 45
 
 /** `2026-01-05T10:00:00+0200` (strftime `%z`), `+02:00` or `Z`, in milliseconds; `null` if absent or unreadable. */
 function turnStart(text) {

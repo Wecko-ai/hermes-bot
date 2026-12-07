@@ -1,13 +1,13 @@
 import type { UsageQuotaConfig } from './app-config'
 
-export interface UsageQuotaGauge extends UsageQuotaConfig {
+interface UsageQuotaGauge extends UsageQuotaConfig {
   usedTokens: number
   usedPercent: number
   resetsAt: number | null
   estimated: boolean
 }
 
-export interface GlobalUsageSummary {
+interface GlobalUsageSummary {
   days: number
   inputTokens: number
   outputTokens: number

@@ -59,7 +59,7 @@ export async function sendComputerInput(bot: string, payload: Record<string, unk
     throw new Error(typeof body.error === 'string' ? body.error : 'input_failed')
   }
 }
-export interface ComputerPanelPage { id: string; title: string; url: string; current: boolean }
+interface ComputerPanelPage { id: string; title: string; url: string; current: boolean }
 export interface ComputerPanelPages { team: string; following: boolean; pages: ComputerPanelPage[] }
 
 const asPages = (body: unknown): ComputerPanelPages => {

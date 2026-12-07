@@ -5,7 +5,7 @@ import path from 'node:path'
 // ~/.hermes/hermesbot-settings.json through the gateway's file API. Publishing the capability
 // there is how Auto shows up away from the desktop server (127.0.0.1:4330).
 export const PUBLISHED_TABLE_PATH = '~/.hermes/hermesbot-auto-router.table.json'
-export const PUBLISHED_TABLE_NAME = 'hermesbot-auto-router.table.json'
+const PUBLISHED_TABLE_NAME = 'hermesbot-auto-router.table.json'
 
 /** What the shared file should say. The table path is the copy under the Hermes home, never the private source. */
 export function publicAutoRouter(autoRouter, { tablePublished = false } = {}) {
@@ -13,7 +13,7 @@ export function publicAutoRouter(autoRouter, { tablePublished = false } = {}) {
   return tablePublished ? { enabled: true, tablePath: PUBLISHED_TABLE_PATH } : { enabled: true }
 }
 
-export function publishedTableFile(hermesHome) {
+function publishedTableFile(hermesHome) {
   return path.join(hermesHome, PUBLISHED_TABLE_NAME)
 }
 

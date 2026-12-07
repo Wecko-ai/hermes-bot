@@ -5,7 +5,7 @@
 
 export type ChannelPlatform = 'telegram' | 'slack' | 'imessage'
 
-export interface ChannelEnvVar {
+interface ChannelEnvVar {
   name: string
   required: boolean
 }

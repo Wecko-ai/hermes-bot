@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 export const MEMORY_TYPES = ['profile', 'rules', 'people', 'workstreams']
-export const MEMORY_FILES = {
+const MEMORY_FILES = {
   profile: 'profile.md',
   rules: 'rules.md',
   people: 'people.md',
@@ -13,7 +13,7 @@ export const MEMORY_FILES = {
 }
 export const MEMORY_BODY_MAX_BYTES = 256 * 1024
 export const MEMORY_ENTRY_MAX_BYTES = 32 * 1024
-export const MEMORY_SEARCH_MAX = 200
+const MEMORY_SEARCH_MAX = 200
 
 const TYPE_SET = new Set(MEMORY_TYPES)
 const META_RE = /<!--\s*memory:\s*([^|]+)\|\s*source:\s*([^>]+)\s*-->/i
@@ -34,7 +34,7 @@ export function filePath(dir, type) {
 }
 
 /** Default file header when a store is first created. */
-export function defaultFileText(type) {
+function defaultFileText(type) {
   const titles = { profile: 'Profile', rules: 'Rules', people: 'People and organizations', workstreams: 'Workstreams' }
   return `# ${titles[type]}\n\n`
 }
@@ -73,7 +73,7 @@ export function parseMemoryFile(text, type) {
   return { type, text: source, entries }
 }
 
-export function slugId(title) {
+function slugId(title) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'entry'
 }
 

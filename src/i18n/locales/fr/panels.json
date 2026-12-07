@@ -52,8 +52,7 @@
       "liveWorkerContext": "Ouvrier · {{readout}}",
       "delegateLocalDisabled": "Désactivé : ce chat utilise déjà un modèle local.",
       "delegateWorkerDownNormal": "Ouvrier injoignable — ce tour tourne en mode normal.",
-      "delegateWorkerOffline": "Ouvrier local hors ligne",
-      "delegateWorkerReady": "Ouvrier local prêt"
+      "delegateWorkerOffline": "Ouvrier local hors ligne"
     }
   },
   "routines": {
@@ -213,13 +212,11 @@
     "routed": "Requêtes routées",
     "fallbacks": "Bascules",
     "estimatedCost": "Coût estimé (USD)",
-    "badge": "Auto → {{model}} ({{category}})",
     "label": "{{mode}} · {{model}}",
     "mode": "Auto",
     "modeFree": "Auto gratuit",
     "tablePath": "Table de scoring",
     "fallbackBlockedTools": "Le routage Auto n’a pas pu réessayer : des outils ont déjà tourné sur ce tour.",
-    "fallbackExhausted": "Le routage Auto n’a pas pu récupérer après l’erreur du fournisseur.",
     "stayed": "Auto n’a pas pu choisir de modèle. Ce tour reste sur {{model}}.",
     "currentModel": "le modèle en cours"
   },
@@ -336,8 +333,6 @@
     "dictationLanguageOptions": {
       "interface": "Interface"
     },
-    "showUsage": "Afficher le contexte et le débit",
-    "showUsageHint": "Sous la zone de saisie",
     "autoModel": "Mode Auto",
     "autoModelHint": "Par défaut pour tous les bots et les nouveaux chats : un modèle est choisi à chaque envoi. Un modèle choisi dans le sélecteur ne vaut que pour ce chat.",
     "caveman": "Mode caveman",
@@ -506,7 +501,6 @@
     "fallbackMark": "(secours)",
     "freeTag": "Gratuit",
     "scoreLabel": "Score général LLM Stats : {{score}}",
-    "scoresBy": "Data by ",
     "rec": {
       "agentic": "Agentique",
       "coding": "Code",

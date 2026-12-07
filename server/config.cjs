@@ -320,4 +320,4 @@ function loadConfig({ env = process.env, platform = process.platform, home = os.
   }
 }
 
-module.exports = { loadConfig, dataDirectory, modelProbes }
+module.exports = { loadConfig, dataDirectory }

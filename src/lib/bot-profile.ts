@@ -7,7 +7,7 @@ export interface BotProfileDraft {
   model: { provider: string; default: string; label: string }
 }
 
-export interface BotProfilePreview {
+interface BotProfilePreview {
   soul: Array<{ kind: 'same' | 'add' | 'remove'; text: string }>
 }
 

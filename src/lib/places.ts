@@ -16,7 +16,7 @@ export interface PlacePhoto {
   source_url?: string
 }
 
-export interface PlaceReview {
+interface PlaceReview {
   text: string
   rating?: number
   published_at?: string
@@ -26,31 +26,31 @@ export interface PlaceReview {
   translation?: string
 }
 
-export interface PlaceRating {
+interface PlaceRating {
   value: number
   count: number
   source: string
 }
 
-export interface PlaceDistance {
+interface PlaceDistance {
   meters: number
   seconds?: number
   kind: 'route' | 'straight_line'
   source: string
 }
 
-export interface PlaceOpening {
+interface PlaceOpening {
   status: 'open' | 'closed' | 'unknown'
   label: string
   timezone: string
 }
 
-export interface PlaceFeatures {
+interface PlaceFeatures {
   wifi: boolean | null
   power_outlets: boolean | null
 }
 
-export interface PlaceSource {
+interface PlaceSource {
   name: string
   url?: string
   fetched_at: string
@@ -115,7 +115,7 @@ const isoDate = (value: unknown): string | null =>
   typeof value === 'string' && ISO_DATE.test(value.trim()) && !Number.isNaN(Date.parse(value)) ? value : null
 
 /** HTTPS URL only: nothing else ever becomes a link target from a fence. */
-export const httpsUrl = (value: unknown, max = 2000): string | null => {
+const httpsUrl = (value: unknown, max = 2000): string | null => {
   if (typeof value !== 'string' || value.length > max) return null
   try {
     const url = new URL(value)

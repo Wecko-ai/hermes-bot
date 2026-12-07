@@ -5,7 +5,8 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { expandHome, pathWithin, resolveVideoFile } from './video-stream.mjs'
+import { expandHome } from './shared-utils.mjs'
+import { pathWithin, resolveVideoFile } from './video-stream.mjs'
 
 const CACHE_MAX = 200
 const CACHE_TTL_MS = 10 * 60 * 1000
@@ -119,7 +120,7 @@ function runCapture(command, args, timeoutMs) {
  * Basename matches inside `roots`. Spotlight first (2s), then a shallow walk of whatever
  * time is left. An unfinished walk with a single hit is not treated as unique.
  */
-export async function searchBasename(name, roots, { timeoutMs = SEARCH_TIMEOUT_MS, platform = process.platform, run = runCapture } = {}) {
+async function searchBasename(name, roots, { timeoutMs = SEARCH_TIMEOUT_MS, platform = process.platform, run = runCapture } = {}) {
   const started = Date.now()
   if (!name || name.includes('/') || name.includes('\\') || name.includes('"') || name.includes('..')) return []
   let indexed = null

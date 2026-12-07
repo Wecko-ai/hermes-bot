@@ -5,7 +5,7 @@ import './BotContextMenu.css'
 /** Room kept between a menu and the window edge. */
 export const EDGE = 8
 
-export const ITEMS = '[role^="menuitem"]:not([aria-disabled="true"])'
+const ITEMS = '[role^="menuitem"]:not([aria-disabled="true"])'
 
 /** Places a box at a point and keeps it inside the window, flipping it to the other side near an edge. */
 export function place(box: DOMRect, x: number, y: number) {

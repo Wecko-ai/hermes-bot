@@ -100,7 +100,7 @@ export async function setConnectorApiKey(client: HermesClient, profile: string, 
 }
 
 /** Probe a connector without logging secrets; `ok: true` implies required keys are present. */
-export async function probeConnector(client: HermesClient, profile: string, name: string) {
+async function probeConnector(client: HermesClient, profile: string, name: string) {
   return client.request<{ ok?: boolean; oauth_needed?: boolean; oauth_tokens_present?: boolean | null }>('mcp.servers.test', { profile, name }, 20_000)
 }
 

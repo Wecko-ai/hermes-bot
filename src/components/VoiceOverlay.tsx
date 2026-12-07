@@ -149,7 +149,6 @@ export function VoiceOverlay({ session, bot, running, activity, onClose, onStopB
     const timer = setTimeout(() => setNotice(null), 4_500)
     return () => clearTimeout(timer)
     // The key changes at each notice, even the same one twice.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot.noticeKey])
 
   const pressTalk = (event: React.PointerEvent) => {

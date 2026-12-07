@@ -1,20 +1,11 @@
 import { WebSocket } from 'ws'
 import { ComputerPanelError } from './errors.mjs'
-
-const loopback = (hostname) => ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(hostname)
-
-/** `ws:` on a loopback host, and only on the CDP port this client was given. */
-export function allowedDebuggerSocket(raw, expectedPort) {
-  let url
-  try { url = new URL(String(raw || '')) } catch { return false }
-  if (url.protocol !== 'ws:' || !loopback(url.hostname) || url.username || url.password) return false
-  return (url.port || '80') === expectedPort
-}
+import { allowedDebuggerSocket, isLoopbackHost } from '../shared-utils.mjs'
 
 export function assertLoopbackHttpOrigin(raw) {
   let url
   try { url = new URL(String(raw || '')) } catch { throw new ComputerPanelError('cdp_unavailable', 503) }
-  if (url.protocol !== 'http:' || !loopback(url.hostname)) throw new ComputerPanelError('cdp_unavailable', 503)
+  if (url.protocol !== 'http:' || !isLoopbackHost(url.hostname)) throw new ComputerPanelError('cdp_unavailable', 503)
   return url
 }
 

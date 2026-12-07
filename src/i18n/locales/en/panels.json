@@ -52,8 +52,7 @@
       "liveWorkerContext": "Worker · {{readout}}",
       "delegateLocalDisabled": "Off: this chat already uses a local model.",
       "delegateWorkerDownNormal": "Worker unreachable — this turn runs in normal mode.",
-      "delegateWorkerOffline": "Local worker offline",
-      "delegateWorkerReady": "Local worker ready"
+      "delegateWorkerOffline": "Local worker offline"
     }
   },
   "routines": {
@@ -213,13 +212,11 @@
     "routed": "Routed requests",
     "fallbacks": "Fallbacks",
     "estimatedCost": "Estimated cost (USD)",
-    "badge": "Auto → {{model}} ({{category}})",
     "label": "{{mode}} · {{model}}",
     "mode": "Auto",
     "modeFree": "Auto free",
     "tablePath": "Scoring table",
     "fallbackBlockedTools": "Auto routing could not retry: tools already ran on this turn.",
-    "fallbackExhausted": "Auto routing could not recover from the provider error.",
     "stayed": "Auto could not choose a model. This turn stays on {{model}}.",
     "currentModel": "the current model"
   },
@@ -336,8 +333,6 @@
     "dictationLanguageOptions": {
       "interface": "Interface"
     },
-    "showUsage": "Show context and speed",
-    "showUsageHint": "Below the composer",
     "autoModel": "Auto model mode",
     "autoModelHint": "Default for every bot and new chat: pick a model automatically on each send. A model chosen in the picker stays on that chat only.",
     "caveman": "Caveman mode",
@@ -506,7 +501,6 @@
     "fallbackMark": "(fallback)",
     "freeTag": "Free",
     "scoreLabel": "LLM Stats general score: {{score}}",
-    "scoresBy": "Data by ",
     "rec": {
       "agentic": "Agentic",
       "coding": "Coding",

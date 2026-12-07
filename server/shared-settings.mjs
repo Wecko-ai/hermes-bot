@@ -10,7 +10,7 @@ export const SHARED_SETTINGS_MAX_BYTES = 256 * 1024
 const TABLE_PATH = /^(?:\/|~\/)[^\u0000-\u001f]{1,4096}$/
 
 /** Auto capability stored in the shared file. Log directory stays on the desktop server. */
-export function autoRouterFrom(value) {
+function autoRouterFrom(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   if (value.enabled !== true && value.enabled !== false) return null
   const row = { enabled: value.enabled === true }

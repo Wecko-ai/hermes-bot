@@ -6,7 +6,7 @@
  * Claude ids keep their short form ("Opus 5.5").
  */
 
-export interface ParsedModel {
+interface ParsedModel {
   family: string
   /** Words that name the tier or variant ("flash", "pro", "coder"), lower case, in id order. */
   tiers: string[]
@@ -57,7 +57,7 @@ function stripNoise(name: string) {
 }
 
 /** Splits an id into family, tier words, version, sizes and qualifiers. `null` when it has no usable shape. */
-export function parseModelId(raw: string): ParsedModel | null {
+function parseModelId(raw: string): ParsedModel | null {
   const id = raw.replace(/^~/, '')
   if (!SAFE_ID.test(id)) return null
   let name = id.split('/').pop() || ''

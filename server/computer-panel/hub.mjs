@@ -6,7 +6,7 @@ function listenerKey(bot) {
 }
 
 /** One live CDP screencast per team Chrome origin; several UI tabs can subscribe. */
-export class ScreencastHub {
+class ScreencastHub {
   constructor(origin) {
     this.origin = origin
     this.listeners = new Map()

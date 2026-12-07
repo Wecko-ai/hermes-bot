@@ -69,7 +69,7 @@ function sameModel(left: string, right: string) {
   return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
 }
 
-export function answeredFromNotice(notice: string): AnsweredBy | null {
+function answeredFromNotice(notice: string): AnsweredBy | null {
   const parsed = parseModelFallback(notice)
   if (!parsed) return null
   return {

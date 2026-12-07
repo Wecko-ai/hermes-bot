@@ -219,7 +219,7 @@ export function isStrictlyFree(option, table = null) {
  * GPT or Gemini (their Cursor quota runs out). A table `candidateAllow` replaces the default;
  * `{}` lifts every rule. Matching is a case-insensitive substring of the model id.
  */
-export const DEFAULT_CANDIDATE_ALLOW = Object.freeze({ cursor: Object.freeze(['composer', 'grok']) })
+const DEFAULT_CANDIDATE_ALLOW = Object.freeze({ cursor: Object.freeze(['composer', 'grok']) })
 
 export function allowedByCandidateRules(option, table = null) {
   const rules = table && typeof table.candidateAllow === 'object' && table.candidateAllow !== null

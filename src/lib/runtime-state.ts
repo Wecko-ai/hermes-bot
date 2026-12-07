@@ -4,9 +4,9 @@ import { isAutoModel } from './auto-router'
 import { isDelegateModel } from './delegate'
 import { composerReadout } from './turn-model'
 
-export type RuntimeRole = 'chat' | 'chef' | 'worker' | 'vision' | 'fallback' | 'normal_after_worker_down'
+type RuntimeRole = 'chat' | 'chef' | 'worker' | 'vision' | 'fallback' | 'normal_after_worker_down'
 
-export interface ActiveMission {
+interface ActiveMission {
   id: string
   slot: number
   status: 'running' | 'completed' | 'failed' | 'partial'
@@ -34,12 +34,6 @@ export interface LiveRuntime {
   previous?: { model: string; why?: string } | null
   pending: boolean
   updatedAt: number
-}
-
-export interface TurnModelTruth {
-  picker: string
-  session: string
-  runtime: LiveRuntime | null
 }
 
 const ROLES: readonly RuntimeRole[] = ['chat', 'chef', 'worker', 'vision', 'fallback', 'normal_after_worker_down']

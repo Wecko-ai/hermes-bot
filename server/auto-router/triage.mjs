@@ -1,11 +1,9 @@
 /** Hybrid local-LLM triage for low-confidence Auto classifications. */
 
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { CATEGORIES, classifyPromptWithConfidence, estimateTokens } from './classifier.mjs'
+import { expandHome, readJsonSync } from '../shared-utils.mjs'
 
-export const DEFAULT_TRIAGE_CONFIG = Object.freeze({
+const DEFAULT_TRIAGE_CONFIG = Object.freeze({
   mode: 'off',
   enabledBots: [],
   endpoint: 'http://127.0.0.1:8000/v1/chat/completions',
@@ -18,20 +16,7 @@ export const DEFAULT_TRIAGE_CONFIG = Object.freeze({
   maxTokens: 64,
 })
 
-export const DIFFICULTIES = ['easy', 'medium', 'hard']
-
-function expandHome(value) {
-  if (typeof value !== 'string' || !value) return value
-  return value.startsWith('~/') ? path.join(os.homedir(), value.slice(2)) : value
-}
-
-function readJson(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch {
-    return null
-  }
-}
+const DIFFICULTIES = ['easy', 'medium', 'hard']
 
 function asObject(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -49,8 +34,8 @@ function clampNumber(value, fallback, min, max) {
 
 /** Merge app config + ~/.hermes/hermesbot-settings.json, settings win. */
 export function loadTriageConfig(overrides = {}) {
-  const settings = readJson(expandHome('~/.hermes/hermesbot-settings.json')) || {}
-  const appConfig = readJson(expandHome('~/Library/Application Support/HermesBot/config.json')) || {}
+  const settings = readJsonSync(expandHome('~/.hermes/hermesbot-settings.json')) || {}
+  const appConfig = readJsonSync(expandHome('~/Library/Application Support/HermesBot/config.json')) || {}
   const raw = {
     ...asObject(appConfig.autoRouter?.triage),
     ...asObject(settings.autoRouter?.triage),
@@ -78,7 +63,7 @@ export function botEnabled(bot, config) {
   return allowed.includes(name)
 }
 
-export function clipTokens(text, maxTokens) {
+function clipTokens(text, maxTokens) {
   const value = String(text || '')
   if (maxTokens <= 0 || !value) return ''
   const budget = Math.max(1, Math.floor(maxTokens) * 4)
@@ -185,7 +170,7 @@ export async function checkLocalAvailable(config, fetchImpl = globalThis.fetch) 
   }
 }
 
-export async function callLocalTriage(input, config, fetchImpl = globalThis.fetch) {
+async function callLocalTriage(input, config, fetchImpl = globalThis.fetch) {
   const clipped = clipForTriage(input.text, input.summary, config.maxInputTokens)
   const started = Date.now()
   try {

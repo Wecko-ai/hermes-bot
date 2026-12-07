@@ -57,7 +57,7 @@ function rowRoutable(table, fullId) {
   return entry?.tools !== false && entry?.disabled !== true
 }
 
-export function freeFirstApplies(category, triage, table) {
+function freeFirstApplies(category, triage, table) {
   const cfg = freeFirstConfig(table)
   if (cfg.enabled === false) return false
   if (triage?.difficulty === 'hard') return false
@@ -65,7 +65,7 @@ export function freeFirstApplies(category, triage, table) {
   return triage?.difficulty === 'easy' && Array.isArray(cfg.easyCategories) && cfg.easyCategories.includes(category)
 }
 
-export function rankFreeFirst(scored, table, quotaOf) {
+function rankFreeFirst(scored, table, quotaOf) {
   const cfg = freeFirstConfig(table)
   const minQuality = Number(cfg.minQuality) || 0
   const good = (row) => isStrictlyFree(row, table)

@@ -4,7 +4,7 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 // Keys that scroll a thread: they count as a user gesture.
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '])
 // A scroll event this long after a gesture still belongs to it (trackpad inertia keeps sending wheel events).
-export const USER_INTENT_MS = 1000
+const USER_INTENT_MS = 1000
 
 /**
  * Tells a scroll made by the user from one made by the layout. A thread that gets shorter, or a window that

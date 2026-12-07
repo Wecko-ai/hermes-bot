@@ -2,9 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import configModule from './config.cjs'
-
-const { loadConfig, dataDirectory } = configModule
+import { loadConfig, dataDirectory } from './config.cjs'
 
 function fixture({ privateConfig, userConfig, animations = false } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'hermesbot-config-'))

@@ -57,5 +57,3 @@ function assertPortFree(port, envName) {
     })
   })
 }
-
-export { portLabel, DEFAULTS }

@@ -37,7 +37,7 @@ export interface BotCard {
   [key: string]: unknown
 }
 
-export interface RemovedMark {
+interface RemovedMark {
   removed_at: string
   /** The card before the removal; null when the profile had none. */
   card: BotCard | null
@@ -122,7 +122,7 @@ export async function writeUiMeta(client: Client, slug: string, build: (meta: Pr
 }
 
 /** The bot's card in a profile's `ui_meta`; empty when it has none. */
-export const botCard = (meta: Pick<ProfileMeta, 'uiMeta'>): BotCard => ({ ...asObject(meta.uiMeta[BOT_CARD_KEY]) })
+const botCard = (meta: Pick<ProfileMeta, 'uiMeta'>): BotCard => ({ ...asObject(meta.uiMeta[BOT_CARD_KEY]) })
 
 /** Changes some fields of the card and keeps all the others, those of other apps included. */
 export function updateBotCard(client: Client, slug: string, changes: BotCard) {

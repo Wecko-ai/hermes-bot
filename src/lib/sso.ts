@@ -25,7 +25,7 @@ const ACCOUNT_HOSTS: Record<SsoProvider, string[]> = {
   microsoft: ['login.live.com', 'login.microsoftonline.com', 'login.microsoft.com'],
 }
 
-export const isSsoProvider = (value: unknown): value is SsoProvider => typeof value === 'string' && (SSO_PROVIDERS as readonly string[]).includes(value)
+const isSsoProvider = (value: unknown): value is SsoProvider => typeof value === 'string' && (SSO_PROVIDERS as readonly string[]).includes(value)
 
 /** The provider whose own sign-in page this origin (or bare host) is, or null. */
 export function accountPageProvider(site?: string): SsoProvider | null {

@@ -3,7 +3,7 @@
  * The simulated gateway in tests/e2e.mjs must implement each required method.
  */
 
-export type GatewayMethodRequirement = 'required' | 'optional' | 'rooms'
+type GatewayMethodRequirement = 'required' | 'optional' | 'rooms'
 
 export interface GatewayMethodRow {
   method: string
@@ -11,18 +11,6 @@ export interface GatewayMethodRow {
   /** Short note for docs and the contract test. */
   note: string
 }
-
-/** Hermes versions this table was last checked against (read-only, upstream release tags). */
-export const GATEWAY_CONTRACT_VERSIONS = [
-  {
-    hermes: '0.23.0',
-    note: 'Baseline for profiles.configure, session.steer, subagent.*',
-  },
-  {
-    hermes: '0.23.2',
-    note: 'groups.* room driver, idempotent_send, replayable_disband',
-  },
-] as const
 
 export const HERMESBOT_GATEWAY_METHODS: readonly GatewayMethodRow[] = [
   { method: 'client.capabilities', requirement: 'required', note: 'Announces server-request handling' },

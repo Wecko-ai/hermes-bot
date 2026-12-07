@@ -33,3 +33,7 @@ tests/screenshots/
 
 # Private parts of one installation (a separate git repository, never published)
 private/
+
+# Vendored upstream skill docs (kept locally on disk)
+.claude/skills/axiom-*/
+.claude/skills/AXIOM-LICENSE

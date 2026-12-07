@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { readJsonSync } from './shared-utils.mjs'
 
 const MAX_SECTIONS = 64
 const MAX_BOTS_PER_SECTION = 200
@@ -20,25 +21,16 @@ export function normalizeUiLayout(raw) {
   return { sectionOrder, rosterOrder }
 }
 
-function readJson(file) {
-  try {
-    const value = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-  } catch {
-    return {}
-  }
-}
-
 export function loadUiLayout(configPath) {
   const file = path.join(configPath, 'config.json')
-  const config = readJson(file)
+  const config = readJsonSync(file, {}, { objectOnly: true })
   const ui = config.ui && typeof config.ui === 'object' ? config.ui : {}
   return normalizeUiLayout({ sectionOrder: ui.sectionOrder, rosterOrder: ui.rosterOrder })
 }
 
 export function saveUiLayout(configPath, layout) {
   const file = path.join(configPath, 'config.json')
-  const config = readJson(file)
+  const config = readJsonSync(file, {}, { objectOnly: true })
   const next = normalizeUiLayout(layout)
   config.ui = { ...(config.ui && typeof config.ui === 'object' ? config.ui : {}), sectionOrder: next.sectionOrder, rosterOrder: next.rosterOrder }
   fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)

@@ -7,8 +7,6 @@ export interface UiLayout {
   rosterOrder: Record<string, string[]>
 }
 
-const emptyLayout = (): UiLayout => ({ sectionOrder: [], rosterOrder: {} })
-
 export function normalizeLayout(value: unknown): UiLayout {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
   const sectionOrder = Array.isArray(raw.sectionOrder) ? raw.sectionOrder.filter((item): item is string => typeof item === 'string' && item !== '') : []
@@ -37,15 +35,6 @@ export function applyRosterOrder(groups: RosterGroup[], rosterOrder: Record<stri
   })
 }
 
-export function layoutFromGroups(groups: RosterGroup[], sectionOrder: string[]): UiLayout {
-  const rosterOrder: Record<string, string[]> = {}
-  for (const group of groups) {
-    if (group.pinned || group.key === 'activity' || !group.section) continue
-    rosterOrder[group.section] = group.bots.map((bot) => bot.slug)
-  }
-  return { sectionOrder: [...sectionOrder], rosterOrder }
-}
-
 export function reorderSections(current: string[], fromIndex: number, toIndex: number) {
   const next = [...current]
   const [item] = next.splice(fromIndex, 1)
@@ -62,16 +51,6 @@ export function reorderBotsInSection(bots: Bot[], fromSlug: string, toSlug: stri
   slugs.splice(from, 1)
   slugs.splice(to, 0, fromSlug)
   return slugs
-}
-
-export async function loadUiLayout(): Promise<UiLayout> {
-  try {
-    const response = await fetch('/api/ui-layout', { credentials: 'same-origin' })
-    if (!response.ok) return emptyLayout()
-    return normalizeLayout(await response.json())
-  } catch {
-    return emptyLayout()
-  }
 }
 
 export async function saveUiLayout(layout: UiLayout): Promise<boolean> {

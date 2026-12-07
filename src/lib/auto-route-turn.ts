@@ -5,7 +5,7 @@ import { rpcReason } from './gateway-errors'
 import { decideAutoRoute, fallbackLabel, quotaErrorHint, type AutoMode, type AutoRouteBadge, type AutoRouteDecision, type QuotaErrorHint } from './auto-router'
 
 /** How long a send waits for an empty model catalog before Auto gives up and stays on the session model. */
-export const AUTO_CATALOG_WAIT_MS = 5_000
+const AUTO_CATALOG_WAIT_MS = 5_000
 
 function lower(value: string) {
   return value.toLowerCase()
@@ -27,7 +27,7 @@ function matchesRetryableProviderText(haystack: string) {
     || haystack.includes('fallback chain')
 }
 
-export function isRetryableProviderError(error: unknown) {
+function isRetryableProviderError(error: unknown) {
   const reason = rpcReason(error).toLowerCase()
   if (matchesRetryableProviderText(reason)) return true
   const message = error instanceof Error ? error.message.toLowerCase() : ''
@@ -98,7 +98,7 @@ export interface AutoTurnTrack {
   quotaErrors?: QuotaErrorHint[]
 }
 
-export async function planAutoRoutedTurn(_client: HermesClient, input: {
+async function planAutoRoutedTurn(_client: HermesClient, input: {
   chat: ActiveChat
   text: string
   imageCount: number
@@ -146,7 +146,7 @@ function routeFailureReason(error: unknown) {
 }
 
 /** The session's current model, as a picker row when the catalog names it. */
-export function sessionModelOption(chat: ActiveChat, models: ModelOption[]): ModelOption {
+function sessionModelOption(chat: ActiveChat, models: ModelOption[]): ModelOption {
   const model = chat.model?.trim() || ''
   const match = models.find((option) => option.model === model)
   if (match) return match
@@ -157,7 +157,7 @@ export function sessionModelOption(chat: ActiveChat, models: ModelOption[]): Mod
  * Auto could not pick (empty catalog, exhausted providers, router error).
  * The plan names the session model and does not switch.
  */
-export function stayedOnSessionPlan(mode: AutoMode, chat: ActiveChat, models: ModelOption[], error: unknown): RoutedTurnPlan {
+function stayedOnSessionPlan(mode: AutoMode, chat: ActiveChat, models: ModelOption[], error: unknown): RoutedTurnPlan {
   const option = sessionModelOption(chat, models)
   const reason = routeFailureReason(error)
   const chosen = option.provider && option.model ? `${option.provider}/${option.model}` : (option.model || 'session')
@@ -179,7 +179,7 @@ export function stayedOnSessionPlan(mode: AutoMode, chat: ActiveChat, models: Mo
 }
 
 /** Resolves with the catalog, or with `[]` when the load fails or exceeds [waitMs]. The load itself is not cancelled. */
-export async function waitForModelCatalog(load: () => Promise<ModelOption[]>, waitMs = AUTO_CATALOG_WAIT_MS): Promise<ModelOption[]> {
+async function waitForModelCatalog(load: () => Promise<ModelOption[]>, waitMs = AUTO_CATALOG_WAIT_MS): Promise<ModelOption[]> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([

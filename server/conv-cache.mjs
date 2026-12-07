@@ -1,20 +1,13 @@
 // One file per conversation, plus the sidebar, the last selection, pending sends and host capabilities.
 // Same idea as a main-process replica store: the renderer paints the file, then the gateway rewrites it.
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJsonAsync } from './shared-utils.mjs'
 
-export const REPLICA_MESSAGES = 200
-export const CACHE_MAX_BYTES = 50 * 1024 * 1024
+const REPLICA_MESSAGES = 200
+const CACHE_MAX_BYTES = 50 * 1024 * 1024
 const PROFILE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 const JOURNAL_CAP = 20
-
-async function readJson(file, fallback) {
-  try {
-    return JSON.parse(await readFile(file, 'utf8'))
-  } catch {
-    return fallback
-  }
-}
 
 export function createConvCache(dir, { maxBytes = CACHE_MAX_BYTES, now = () => Date.now() } = {}) {
   const replicas = path.join(dir, 'replicas')
@@ -59,10 +52,10 @@ export function createConvCache(dir, { maxBytes = CACHE_MAX_BYTES, now = () => D
   return {
     async boot(profile = '') {
       const [roster, selection, capabilities, journal] = await Promise.all([
-        readJson(path.join(dir, 'roster.json'), []),
-        readJson(path.join(dir, 'selection.json'), null),
-        readJson(path.join(dir, 'capabilities.json'), {}),
-        readJson(path.join(dir, 'journal.json'), []),
+        readJsonAsync(path.join(dir, 'roster.json'), []),
+        readJsonAsync(path.join(dir, 'selection.json'), null),
+        readJsonAsync(path.join(dir, 'capabilities.json'), {}),
+        readJsonAsync(path.join(dir, 'journal.json'), []),
       ])
       const selected = typeof selection?.profile === 'string' ? selection.profile : ''
       const wanted = profile || selected
@@ -78,7 +71,7 @@ export function createConvCache(dir, { maxBytes = CACHE_MAX_BYTES, now = () => D
     async replica(profile) {
       const file = replicaFile(profile)
       if (!file) return null
-      const value = await readJson(file, null)
+      const value = await readJsonAsync(file, null)
       if (!value || value.profile !== profile || !Array.isArray(value.messages)) return null
       return value
     },

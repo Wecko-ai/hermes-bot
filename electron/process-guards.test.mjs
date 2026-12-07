@@ -1,8 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import guards from './process-guards.cjs'
-
-const { installProcessGuards, errorText } = guards
+import { installProcessGuards, errorText } from './process-guards.cjs'
 
 describe('process guards', () => {
   it('logs the message and stack of an uncaught error, and nothing else on the object', () => {

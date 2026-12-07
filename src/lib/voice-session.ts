@@ -44,7 +44,7 @@ export interface VoiceSnapshot {
   standby: boolean
 }
 
-export interface VoiceSettings {
+interface VoiceSettings {
   /** Voice identifier per language; empty: the system voice of the language. */
   voices: Partial<Record<SpokenLanguage, string>>
   rate: number
@@ -53,7 +53,7 @@ export interface VoiceSettings {
 }
 
 /** Spoken by the session itself (not from the bot): translated by the caller. */
-export type VoicePhraseKey = 'approval' | 'noMatch' | 'multiSelect'
+type VoicePhraseKey = 'approval' | 'noMatch' | 'multiSelect'
 
 export interface VoiceSessionOptions {
   dictation: DictationEngine

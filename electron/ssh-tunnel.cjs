@@ -50,4 +50,4 @@ function stopTunnel(tunnel, { termMs = 2000, schedule = setTimeout, cancel = cle
   })
 }
 
-module.exports = { sshForwardArgs, stopTunnel, tunnelHasExited }
+module.exports = { sshForwardArgs, stopTunnel }

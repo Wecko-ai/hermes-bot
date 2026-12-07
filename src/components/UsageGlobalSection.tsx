@@ -3,14 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { compactNumber } from '../lib/model'
 import { loadGlobalUsage, type GlobalUsageResponse } from '../lib/usage-global'
 import type { Bot } from '../types'
+import { UsageStat } from './UsageStat'
 
 interface UsageGlobalSectionProps {
   bots: Bot[]
   days?: number
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="usage-stat"><dt>{label}</dt><dd>{value}</dd></div>
 }
 
 export function UsageGlobalSection({ bots, days = 30 }: UsageGlobalSectionProps) {
@@ -39,9 +36,9 @@ export function UsageGlobalSection({ bots, days = 30 }: UsageGlobalSectionProps)
     <section className="usage-global-section">
       <p className="settings-note">{t('usageGlobal.hint')}</p>
       <dl className="usage-grid">
-        <Stat label={t('usage.tokensLabel')} value={compactNumber(total)} />
-        <Stat label={t('usage.sessions')} value={String(data.summary.sessions)} />
-        <Stat label={t('usage.apiCalls')} value={String(data.summary.apiCalls)} />
+        <UsageStat label={t('usage.tokensLabel')} value={compactNumber(total)} />
+        <UsageStat label={t('usage.sessions')} value={String(data.summary.sessions)} />
+        <UsageStat label={t('usage.apiCalls')} value={String(data.summary.apiCalls)} />
       </dl>
       {data.quotas.length > 0 && (
         <>

@@ -1,16 +1,14 @@
 import { i18n } from '../i18n'
 import type { Routine, RoutineEventBinding, RoutineRun, RoutineTrigger } from '../types'
+import { fetchJson as requestJson } from './http'
 
 export const EVENT_ONLY_SCHEDULE = '0 0 1 1 *'
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', ...init })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const message = typeof body.error === 'string' ? body.error : i18n.t('routines.error.generic')
-    throw new Error(message)
-  }
-  return body as T
+function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  return requestJson<T>(url, {
+    init,
+    errorMessage: (_status, body) => (typeof body.error === 'string' ? body.error : i18n.t('routines.error.generic')),
+  })
 }
 
 function asString(value: unknown, fallback = '') {
@@ -121,12 +119,12 @@ export async function deleteRoutine(profile: string, id: string) {
   return fetchJson(cronUrl(`/${encodeURIComponent(id)}`, profile), { method: 'DELETE' })
 }
 
-export async function loadRoutineEventBindings(profile: string): Promise<Record<string, RoutineEventBinding>> {
+async function loadRoutineEventBindings(profile: string): Promise<Record<string, RoutineEventBinding>> {
   const body = await fetchJson<{ enabled: boolean; bindings: Record<string, RoutineEventBinding> }>(`/api/routines/events?${new URLSearchParams({ profile })}`)
   return body.enabled ? body.bindings : {}
 }
 
-export async function loadRoutineRuns(profile: string, jobId: string): Promise<RoutineRun[]> {
+async function loadRoutineRuns(profile: string, jobId: string): Promise<RoutineRun[]> {
   const body = await fetchJson<{ runs: RoutineRun[] }>(`/api/routines/events/runs?${new URLSearchParams({ profile, jobId })}`)
   return body.runs || []
 }

@@ -11,7 +11,7 @@ import { i18n } from '../i18n'
  * server’s `/api/media`, which relays to the gateway with the server-side session.
  */
 
-export type MediaKind = 'image' | 'video' | 'audio' | 'document' | 'file' | 'link'
+type MediaKind = 'image' | 'video' | 'audio' | 'document' | 'file' | 'link'
 
 export interface MediaRef {
   /** Path as the bot wrote it, without quotes. */
@@ -129,7 +129,7 @@ export interface CitedContext {
 const basenameOf = (file: string) => file.split(/[\\/]/).filter(Boolean).at(-1) || file
 
 /** Every absolute image, video, sound or PDF path written in `text`, code blocks included. */
-export function absoluteCitedPaths(text: string): string[] {
+function absoluteCitedPaths(text: string): string[] {
   if (!text) return []
   const found: string[] = []
   const pattern = new RegExp(`(?:~/|/)[^\\s\`"'<>|]+?\\.(?:${CITED_EXTENSIONS})(?=[\\s\`"'<>)|,;:!?]|$)`, 'g')

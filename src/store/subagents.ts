@@ -38,8 +38,3 @@ export const useSubagentsStore = create<SubagentsState>()((set) => ({
   }),
   setProcesses: (sessionId, count) => set((state) => (state.processes[sessionId] === count ? state : { processes: { ...state.processes, [sessionId]: count } })),
 }))
-
-/** Full reset (tests). */
-export function resetSubagentsStore() {
-  useSubagentsStore.setState({ rows: {}, processes: {}, agentProcesses: {} })
-}

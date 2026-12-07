@@ -1,5 +1,5 @@
 /** Distance from the bottom that still counts as sitting on the latest line. */
-export const ROOM_STICK_EDGE_PX = 80
+const ROOM_STICK_EDGE_PX = 80
 
 /**
  * Whether a room transcript stays pinned to the latest line.

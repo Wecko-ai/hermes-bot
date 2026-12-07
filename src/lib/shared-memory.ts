@@ -1,3 +1,5 @@
+import { fetchJson } from './http'
+
 export type MemoryType = 'profile' | 'rules' | 'people' | 'workstreams'
 
 export interface MemoryEntry {
@@ -17,23 +19,18 @@ export interface MemoryFile {
 
 const ROUTE = '/api/shared-memory'
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...init })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(String((body as { error?: string }).error || response.status))
-  return body as T
-}
+const requestMemory = <T>(url: string, init?: RequestInit) => fetchJson<T>(url, { init: { cache: 'no-store', ...init } })
 
 export async function loadMemoryIndex() {
-  return fetchJson<{ types: Record<MemoryType, { entries: number; preview: string }> }>(ROUTE)
+  return requestMemory<{ types: Record<MemoryType, { entries: number; preview: string }> }>(ROUTE)
 }
 
 export async function loadMemory(type: MemoryType) {
-  return fetchJson<MemoryFile>(`${ROUTE}/${type}`)
+  return requestMemory<MemoryFile>(`${ROUTE}/${type}`)
 }
 
 export async function saveMemoryEntry(type: MemoryType, entry: Partial<MemoryEntry> & { title: string; body: string }) {
-  return fetchJson<MemoryFile>(`${ROUTE}/${type}/entries`, {
+  return requestMemory<MemoryFile>(`${ROUTE}/${type}/entries`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(entry),
@@ -41,15 +38,15 @@ export async function saveMemoryEntry(type: MemoryType, entry: Partial<MemoryEnt
 }
 
 export async function deleteMemoryEntry(type: MemoryType, id: string) {
-  return fetchJson<MemoryFile>(`${ROUTE}/${type}/entries/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  return requestMemory<MemoryFile>(`${ROUTE}/${type}/entries/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export async function searchMemory(query: string) {
-  return fetchJson<{ hits: MemoryEntry[] }>(`${ROUTE}/search?${new URLSearchParams({ q: query })}`)
+  return requestMemory<{ hits: MemoryEntry[] }>(`${ROUTE}/search?${new URLSearchParams({ q: query })}`)
 }
 
 export async function loadMemorySummary() {
-  return fetchJson<{ enabled: boolean; summary: string }>(`${ROUTE}/summary`)
+  return requestMemory<{ enabled: boolean; summary: string }>(`${ROUTE}/summary`)
 }
 
 /**

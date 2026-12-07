@@ -2506,7 +2506,6 @@ export default function App() {
       if (useChatStore.getState().running || useChatStore.getState().activeChat?.sessionId !== chat.sessionId) return
       await compactForAuto(chat)
     })().catch(() => { /* the next turn routes and checks again */ })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChat?.sessionId, chatModel, running, compacting, usage?.contextUsed, usage?.contextMax, usage?.compressions])
 
   /** Manual compaction of the open conversation (`session.compress`): idle session only, about 20 seconds. */

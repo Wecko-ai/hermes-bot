@@ -13,6 +13,7 @@ import { readModelMemory, withRememberedModels, writeModelMemory } from './model
 import { expandToolMessage } from './tool-transcript'
 import { isGatewayRevision, type HistorySync } from './replica'
 import { isStaleOmlxProvider } from './runtime-state'
+import { fetchJson as requestJson } from './http'
 
 type Json = Record<string, unknown>
 type RpcEvent = {
@@ -374,15 +375,12 @@ export class HermesClient {
   }
 }
 
-export async function fetchJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) {
-    const error = new Error(asString(body.detail || body.error, i18n.t('hermes.httpError', { status: response.status }))) as Error & { status?: number }
-    error.status = response.status
-    throw error
-  }
-  return body as T
+function fetchJson<T>(path: string): Promise<T> {
+  return requestJson<T>(path, {
+    init: { headers: { Accept: 'application/json' } },
+    errorMessage: (status, body) => asString(body.detail || body.error, i18n.t('hermes.httpError', { status })),
+    attachStatus: true,
+  })
 }
 
 function deliverOpenRequests(client: HermesClient, value: unknown) {
@@ -509,7 +507,7 @@ function asBrowserTurn(value: unknown): BrowserTurn | null {
 }
 
 /** Chrome turns (one per team). An older server only returns `owners`, or a single `owner`. */
-export async function loadBrowserOwner(): Promise<BrowserTurn[]> {
+async function loadBrowserOwner(): Promise<BrowserTurn[]> {
   try {
     const result = await fetchJson<{ owner?: unknown; owners?: unknown; turns?: unknown }>('/api/browser-turn')
     const rows: unknown[] = Array.isArray(result.turns) ? result.turns : Array.isArray(result.owners) ? result.owners : [result.owner]
@@ -831,7 +829,7 @@ function extraLocalModels(slug: string, omlxModels: string[], splashModels: stri
 }
 
 /** `cursor/…` belongs to Cursor, `hermesbot:…` to HermesBot — never keep them under another provider's memory. */
-export function rememberedModelBelongsToProvider(slug: string, model: string) {
+function rememberedModelBelongsToProvider(slug: string, model: string) {
   const owner = slug.toLowerCase().replace(/^custom:/, '')
   const name = model.toLowerCase()
   if (name.startsWith('cursor/') && owner !== 'cursor') return false

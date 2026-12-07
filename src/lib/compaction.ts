@@ -12,7 +12,7 @@ export const GAUGE_MIN = 0.1
 export const GAUGE_MAX = 1
 export const GAUGE_STEP = 0.05
 /** The warning shows from this share of the user's limit. */
-export const WARN_RATIO = 0.9
+const WARN_RATIO = 0.9
 
 export const clampGauge = (value: number) => {
   if (!Number.isFinite(value)) return GAUGE_MAX
@@ -21,7 +21,7 @@ export const clampGauge = (value: number) => {
 
 export const limitTokens = (contextMax: number, gauge: number) => Math.round(contextMax * clampGauge(gauge))
 
-export type GuardLevel = 'off' | 'ok' | 'warn' | 'full'
+type GuardLevel = 'off' | 'ok' | 'warn' | 'full'
 
 export interface Guard {
   level: GuardLevel

@@ -55,8 +55,5 @@ function guardNavigation(event, { origin, openOutside } = {}) {
 module.exports = {
   PDF_VIEWER_PREFIX,
   allowsNavigation,
-  allowsMainFrameNavigation,
-  allowsSubframeNavigation,
-  isDocumentRoute,
   guardNavigation,
 }

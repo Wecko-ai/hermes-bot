@@ -1,6 +1,6 @@
-export type VaultFormFieldKind = 'text' | 'card' | 'address'
+type VaultFormFieldKind = 'text' | 'card' | 'address'
 
-export interface VaultFormField {
+interface VaultFormField {
   key: string
   kind: VaultFormFieldKind
   label: string

@@ -160,7 +160,7 @@ export function ensureAppConfig() {
   return loading
 }
 
-export async function loadAppConfig() {
+async function loadAppConfig() {
   try {
     const response = await fetch('/api/app-config', { credentials: 'same-origin' })
     if (response.ok) setAppConfig(parseAppConfig(await response.json()))

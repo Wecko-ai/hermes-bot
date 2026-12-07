@@ -15,7 +15,7 @@ export interface ScoredModel {
   agentic?: number
 }
 
-export interface ScoreQuota {
+interface ScoreQuota {
   limit: number | null
   remaining: number | null
   used: number | null
@@ -123,9 +123,7 @@ export type Recommendation = 'agentic' | 'coding' | 'reasoning'
  * A model gets at most MAX_CHIPS, in this order: agentic, coding, reasoning (the top fifth of the general score).
  * No speed or price recommendation is inferred: LLM Stats does not supply those fields here.
  */
-export const RECOMMENDATION_RULES = { topShare: 0.2, minScored: 5, maxChips: 2 } as const
-
-export const RECOMMENDATION_ORDER: Recommendation[] = ['agentic', 'coding', 'reasoning']
+const RECOMMENDATION_RULES = { topShare: 0.2, minScored: 5, maxChips: 2 } as const
 
 type Field = 'agentic' | 'coding' | 'intelligence'
 
@@ -177,7 +175,7 @@ function publish(next: ScoresState) {
   listeners.forEach((listener) => listener())
 }
 
-export const getScores = () => current
+const getScores = () => current
 
 /** Reads the list once per window (the server caches it for a day). Without a server, nothing is shown. */
 export function ensureScores(force = false) {
@@ -198,11 +196,4 @@ export function ensureScores(force = false) {
 
 export function useScores() {
   return useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, getScores)
-}
-
-/** For tests. */
-export function resetScores() {
-  current = EMPTY_SCORES
-  loading = null
-  listeners.forEach((listener) => listener())
 }

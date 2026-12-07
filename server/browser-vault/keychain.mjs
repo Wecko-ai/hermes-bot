@@ -97,7 +97,7 @@ export function parseDump(text) {
 const PROTOCOLS = { 'https:': 'htps', 'http:': 'http' }
 
 /** Origin → server, `security` protocol and explicit port (0 for the default one). */
-export function originParts(origin) {
+function originParts(origin) {
   const url = new URL(normalizeOrigin(origin))
   return { origin: url.origin, server: url.hostname, protocol: PROTOCOLS[url.protocol], port: Number(url.port || 0) }
 }

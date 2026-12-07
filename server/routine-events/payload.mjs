@@ -14,7 +14,7 @@ export async function readRawBody(request, limit = MAX_PAYLOAD) {
   return Buffer.concat(chunks)
 }
 
-export function sanitizePayloadText(text) {
+function sanitizePayloadText(text) {
   const clean = String(text || '').replace(CONTROL, ' ').trim()
   return clean.length > MAX_PAYLOAD ? `${clean.slice(0, MAX_PAYLOAD)}…` : clean
 }

@@ -22,7 +22,7 @@ export interface FreshBot {
 }
 
 /** Something already happened in this chat (another app wrote first, a turn runs): the bot does not introduce itself. */
-export const chatHasStarted = (chat: ActiveChat, history: ChatMessage[]) =>
+const chatHasStarted = (chat: ActiveChat, history: ChatMessage[]) =>
   chat.running || history.some((message) => !message.technical && (message.role === 'user' || message.role === 'assistant'))
 
 /**

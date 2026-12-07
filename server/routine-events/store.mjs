@@ -1,5 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJsonAsync } from '../shared-utils.mjs'
 
 const PROFILE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 const JOB = /^[A-Za-z0-9_-]{1,128}$/
@@ -18,15 +19,6 @@ export function createRoutineEventStore(dataDir) {
     await mkdir(dir, { recursive: true, mode: 0o700 })
   }
 
-  async function readJson(file, fallback) {
-    try {
-      const value = JSON.parse(await readFile(file, 'utf8'))
-      return value && typeof value === 'object' && !Array.isArray(value) ? value : fallback
-    } catch {
-      return fallback
-    }
-  }
-
   async function writeJson(file, value) {
     await ensure()
     const tmp = `${file}.${process.pid}.tmp`
@@ -35,7 +27,7 @@ export function createRoutineEventStore(dataDir) {
   }
 
   async function loadMeta() {
-    return readJson(metaPath, { hooks: {}, byJob: {} })
+    return readJsonAsync(metaPath, { hooks: {}, byJob: {} }, { objectOnly: true })
   }
 
   async function saveMeta(meta) {
@@ -43,7 +35,7 @@ export function createRoutineEventStore(dataDir) {
   }
 
   async function loadSecrets() {
-    return readJson(secretsPath, {})
+    return readJsonAsync(secretsPath, {}, { objectOnly: true })
   }
 
   async function saveSecrets(secrets) {
@@ -51,7 +43,7 @@ export function createRoutineEventStore(dataDir) {
   }
 
   async function loadRuns() {
-    return readJson(runsPath, { entries: [] })
+    return readJsonAsync(runsPath, { entries: [] }, { objectOnly: true })
   }
 
   async function appendRun(entry) {

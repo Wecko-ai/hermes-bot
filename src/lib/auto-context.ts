@@ -1,7 +1,7 @@
 import type { SessionUsage } from '../types'
 
 /** From this share of the running model's window, Auto acts: a bigger model takes over or the chat is compacted. */
-export const AUTO_COMPACT_RATIO = 0.8
+const AUTO_COMPACT_RATIO = 0.8
 
 export interface ModelFallback {
   fromModel: string

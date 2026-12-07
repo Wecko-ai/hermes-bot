@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chargeFor, quotaSource, utcDay } from './quota.mjs'
+import { readJsonAsync } from '../shared-utils.mjs'
 
 /**
  * Shared provider quota file (`provider-quota.json` in the auto-router log dir).
@@ -25,17 +26,18 @@ import { chargeFor, quotaSource, utcDay } from './quota.mjs'
  * every model. Old readers ignore `models`.
  */
 
-export const PROVIDER_QUOTA_FILE = 'provider-quota.json'
-export const PROVIDER_QUOTA_PRO_FILE = 'provider-quota-pro.json'
-export const RECENT_PICKS_MAX = 50
+const PROVIDER_QUOTA_FILE = 'provider-quota.json'
+const PROVIDER_QUOTA_PRO_FILE = 'provider-quota-pro.json'
+const RECENT_PICKS_MAX = 50
 /** Gateway `cli-quota.mjs` prefers the store with the highest contract. */
+/** @public */
 export const QUOTA_GATEWAY_CONTRACT = 2
 /** Cursor's reset time is not in the proxy error. Re-probe after this. */
-export const CURSOR_UNKNOWN_EXHAUST_MS = 6 * 60 * 60 * 1000
+const CURSOR_UNKNOWN_EXHAUST_MS = 6 * 60 * 60 * 1000
 /** Retired or removed model (HTTP 410 / end of life): cool down that model alone for a day. */
-export const MODEL_GONE_EXHAUST_MS = 24 * 60 * 60 * 1000
+const MODEL_GONE_EXHAUST_MS = 24 * 60 * 60 * 1000
 /** Single-model upstream rate limit (e.g. an aggregator `:free` route): short per-model pause. */
-export const UPSTREAM_MODEL_RATE_MS = 10 * 60 * 1000
+const UPSTREAM_MODEL_RATE_MS = 10 * 60 * 1000
 /** A completion this soon after an Auto reserve is the same request. */
 const RESERVE_MATCH_MS = 15000
 
@@ -90,7 +92,7 @@ const UPSTREAM_MODEL_RATE_TEXT = /temporarily rate-limited upstream/i
 const MODEL_QUOTA_TEXT = /resource limit exceeded|plan limit|insufficient credits|temporarily rate-limited upstream|end of life|no longer available|model .* gone/i
 const QUOTA_TEXT = /429|402|410|quota|rate limit|too many requests|usage limit|resource limit exceeded|plan limit|insufficient credits|weekly|\b7[- ]day\b|end of life|no longer available/i
 /** Cursor transient fallback errors (blob capacity, ocx tool search) are not quota exhaustion. */
-export const CURSOR_TRANSIENT_FALLBACK_TEXT = /blob capacity(?: is exhausted)?|ocx_client_tool_search/i
+const CURSOR_TRANSIENT_FALLBACK_TEXT = /blob capacity(?: is exhausted)?|ocx_client_tool_search/i
 
 export function isTransientFallbackSignal(status, message) {
   return CURSOR_TRANSIENT_FALLBACK_TEXT.test(String(message || ''))
@@ -126,7 +128,7 @@ export function quotaTarget(provider, model) {
 }
 
 /** `model` marks one model. `provider` marks the whole provider. */
-export function quotaErrorScope(message) {
+function quotaErrorScope(message) {
   return MODEL_QUOTA_TEXT.test(String(message || '')) ? 'model' : 'provider'
 }
 
@@ -188,13 +190,13 @@ export function limitSpec(table, option) {
 }
 
 /** Units consumed by one request. `tokensOut` null assumes the routing estimate. */
-export function usageDelta(spec, model, tokensIn, tokensOut = null) {
+function usageDelta(spec, model, tokensIn, tokensOut = null) {
   if (spec?.unit === 'neurons') return chargeFor({ neurons: 1, tokens: 0, requests: 0 }, model, tokensIn, tokensOut).neurons
   if (spec?.unit === 'tokens') return chargeFor({ tokens: 1, neurons: 0, requests: 0 }, model, tokensIn, tokensOut).tokens
   return 1
 }
 
-export function windowBounds(window, now) {
+function windowBounds(window, now) {
   const t = now.getTime()
   if (window === 'minute') {
     const start = new Date(Math.floor(t / 60000) * 60000)
@@ -249,7 +251,7 @@ function aligned(record, spec, now) {
   }
 }
 
-export function providerBlocked(record, spec, delta, now) {
+function providerBlocked(record, spec, delta, now) {
   if (!spec?.id) return false
   const view = aligned(record, spec, now)
   if (view.exhaustedUntil) return true
@@ -752,17 +754,9 @@ export function createProviderQuotaStore(dir, { now = () => new Date(), host = '
     return run
   }
 
-  async function readJson(target) {
-    try {
-      return JSON.parse(await fs.readFile(target, 'utf8'))
-    } catch {
-      return null
-    }
-  }
-
   async function readLocal() {
     const clock = now()
-    const raw = await readJson(file)
+    const raw = await readJsonAsync(file)
     if (raw) {
       persisted = true
       return normalizeState(raw, clock, hostName)
@@ -772,7 +766,7 @@ export function createProviderQuotaStore(dir, { now = () => new Date(), host = '
   }
 
   async function readPro() {
-    const raw = await readJson(proFile)
+    const raw = await readJsonAsync(proFile)
     if (!raw) return null
     return normalizeState(raw, now(), hostName)
   }
@@ -796,13 +790,13 @@ export function createProviderQuotaStore(dir, { now = () => new Date(), host = '
   async function persist(state) {
     const clock = now()
     if (!persisted) {
-      const again = await readJson(file)
+      const again = await readJsonAsync(file)
       if (again) {
         persisted = true
         return mergeState(state, again, clock, hostName)
       }
     } else {
-      const again = await readJson(file)
+      const again = await readJsonAsync(file)
       if (again) return mergeState(state, again, clock, hostName)
     }
     return state
@@ -827,7 +821,7 @@ export function createProviderQuotaStore(dir, { now = () => new Date(), host = '
         local.host = hostName
         const written = await persist(local)
         if (!persisted || written !== local) await write(written)
-        else if (!(await readJson(file))) await write(written)
+        else if (!(await readJsonAsync(file))) await write(written)
         memory = written
         return { local: written, pro: await readPro() }
       })

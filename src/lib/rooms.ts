@@ -24,7 +24,7 @@ export interface Room {
   disbanded_at?: number | null
 }
 
-export interface RoomActor {
+interface RoomActor {
   kind: string
   id: string
   profile?: string | null
@@ -101,7 +101,7 @@ export interface RoomSnapshot {
   error?: string
 }
 
-export type RoomNotice = 'settled' | 'bounded' | 'failed' | 'cancelled' | 'deferred' | 'stopped' | 'continued'
+type RoomNotice = 'settled' | 'bounded' | 'failed' | 'cancelled' | 'deferred' | 'stopped' | 'continued'
 
 export interface RoomTimelineItem {
   id: string
@@ -395,8 +395,4 @@ export function roomMethodMissing(error: unknown) {
 /** Only this explicit pre-commit refusal proves that retrying would not duplicate the user's words. */
 export function roomSendNotAdmitted(error: unknown) {
   return error instanceof HermesRpcError && error.data.admitted === false
-}
-
-export function roomErrorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error)
 }

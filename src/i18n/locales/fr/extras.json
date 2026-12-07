@@ -1,6 +1,5 @@
 {
   "channels": {
-    "title": "Canaux",
     "pickBot": "Profil du bot",
     "readOnly": "Guide en lecture seule. Activez l’écriture dans la config d’installation pour appliquer les réglages non secrets du profil.",
     "apply": "Appliquer la config sûre",

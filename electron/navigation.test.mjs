@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import navigation from './navigation.cjs'
-
-const { PDF_VIEWER_PREFIX, allowsNavigation, guardNavigation } = navigation
+import { PDF_VIEWER_PREFIX, allowsNavigation, guardNavigation } from './navigation.cjs'
 const ORIGIN = 'http://127.0.0.1:4330'
 
 const main = (url) => allowsNavigation(url, { isMainFrame: true, origin: ORIGIN })

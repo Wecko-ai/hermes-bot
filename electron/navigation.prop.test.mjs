@@ -1,9 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propParams } from '../tests/prop-config.mjs'
-import navigation from './navigation.cjs'
-
-const { allowsNavigation, guardNavigation } = navigation
+import { allowsNavigation, guardNavigation } from './navigation.cjs'
 const ORIGIN = 'http://127.0.0.1:4330'
 
 const schemeArb = fc.constantFrom('http', 'https', 'data', 'blob', 'javascript', 'file', 'ftp', 'chrome', 'myapp', 'vbscript')

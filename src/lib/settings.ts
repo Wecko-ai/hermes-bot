@@ -3,11 +3,11 @@ import type { ModelOption, ModelOverride } from '../types'
 import { LANGUAGES, type LanguageChoice } from '../i18n'
 import { isPaidOptIn, modelCost } from './free-models'
 
-export const THEMES = ['system', 'light', 'dark'] as const
-export const TEXT_SIZES = ['small', 'normal', 'large'] as const
-export const SEND_KEYS = ['enter', 'cmd-enter'] as const
+const THEMES = ['system', 'light', 'dark'] as const
+const TEXT_SIZES = ['small', 'normal', 'large'] as const
+const SEND_KEYS = ['enter', 'cmd-enter'] as const
 /** Language the dictation listens for. `interface`: the interface language. */
-export const DICTATION_LANGUAGES = ['interface', 'fr', 'en'] as const
+const DICTATION_LANGUAGES = ['interface', 'fr', 'en'] as const
 
 export type ThemeChoice = (typeof THEMES)[number]
 export type TextSize = (typeof TEXT_SIZES)[number]

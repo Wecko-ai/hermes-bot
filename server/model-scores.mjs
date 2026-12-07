@@ -5,9 +5,9 @@
  * An optional local snapshot provides offline data. Fresh top-50 entries are merged over it.
  * Attribution to LLM Stats is required by its terms: the UI always shows "Data by LLM Stats" and a link.
  */
-import { execFile } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { execSecret, validCommand } from './shared-utils.mjs'
 
 const API_HOST = 'https://api.llm-stats.com'
 const RANKINGS_PATH = '/stats/v1/rankings?category=general&limit=50'
@@ -19,7 +19,6 @@ const RETRY_AFTER_FAILURE_MS = 15 * 60 * 1000
 const KEY_PATTERN = /^[A-Za-z0-9_.-]{8,200}$/
 const KEYCHAIN_SERVICE = 'hermesbot-llm-stats-api-key'
 const KEYCHAIN_ACCOUNT = 'hermesbot'
-const SECRET_OUTPUT_MAX_BYTES = 4 * 1024
 const KEYCHAIN_TIMEOUT_MS = 5_000
 const KEY_COMMAND_TIMEOUT_MS = 15_000
 
@@ -148,29 +147,12 @@ function responseQuota(headers) {
   })
 }
 
-function execSecret(command, timeout) {
-  return new Promise((resolve) => {
-    execFile(command[0], command.slice(1), {
-      timeout,
-      maxBuffer: SECRET_OUTPUT_MAX_BYTES,
-      windowsHide: true,
-      shell: false,
-    }, (error, stdout) => resolve(error ? '' : stdout))
-  })
-}
-
 function readKeychainWithSecurity() {
   return execSecret(['/usr/bin/security', 'find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', KEYCHAIN_ACCOUNT, '-w'], KEYCHAIN_TIMEOUT_MS)
 }
 
 function readKeyCommand(command) {
   return execSecret(command, KEY_COMMAND_TIMEOUT_MS)
-}
-
-function validCommand(value) {
-  return Array.isArray(value) && value.length > 0 && value.length <= 32
-    && value.every((argument) => typeof argument === 'string' && argument.trim().length > 0 && argument.length <= 128)
-    && path.isAbsolute(value[0]) ? value : null
 }
 
 /**

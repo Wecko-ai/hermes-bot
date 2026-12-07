@@ -7,25 +7,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { expandHome, readJsonSync } from '../shared-utils.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
-function expandHome(value) {
-  if (typeof value !== 'string' || !value) return value
-  return value.startsWith('~/') ? path.join(os.homedir(), value.slice(2)) : value
-}
-
-function readJson(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch {
-    return null
-  }
-}
-
-export function defaultPaths() {
-  const settings = readJson(expandHome('~/.hermes/hermesbot-settings.json')) || {}
-  const appConfig = readJson(expandHome('~/Library/Application Support/HermesBot/config.json')) || {}
+function defaultPaths() {
+  const settings = readJsonSync(expandHome('~/.hermes/hermesbot-settings.json')) || {}
+  const appConfig = readJsonSync(expandHome('~/Library/Application Support/HermesBot/config.json')) || {}
   const tablePath = expandHome(
     settings.autoRouter?.tablePath
     || appConfig.autoRouter?.tablePath
@@ -52,7 +40,7 @@ function quotaModuleCandidates() {
 
 let quotaModule = null
 
-export async function loadQuotaModule() {
+async function loadQuotaModule() {
   if (quotaModule) return quotaModule
   let best = null
   let bestContract = -1
@@ -114,7 +102,7 @@ function nonNeg(value) {
 
 function loadTable(tablePath) {
   if (!tablePath || !fs.existsSync(tablePath)) return {}
-  const table = readJson(tablePath)
+  const table = readJsonSync(tablePath)
   return table && typeof table === 'object' ? table : {}
 }
 

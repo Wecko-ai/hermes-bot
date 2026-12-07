@@ -7,13 +7,13 @@ function safeEqual(a, b) {
   return timingSafeEqual(left, right)
 }
 
-export function verifyBearer(request, secret) {
+function verifyBearer(request, secret) {
   const header = String(request.headers.authorization || '')
   if (!header.startsWith('Bearer ')) return false
   return safeEqual(header.slice(7).trim(), secret)
 }
 
-export function verifyHmacBody(body, secret, request) {
+function verifyHmacBody(body, secret, request) {
   const header = String(request.headers['x-webhook-signature'] || request.headers['x-hermes-webhook-signature'] || '')
   if (!header) return false
   const digest = createHmac('sha256', secret).update(body).digest('hex')

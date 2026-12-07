@@ -17,7 +17,7 @@ const FINISHED = new Set<SubagentState>(['completed', 'failed', 'error', 'timeou
 
 const wireState = (value: unknown) => (WIRE_STATES.has(value as SubagentState) ? value as SubagentState : undefined)
 
-export interface SubagentOutput {
+interface SubagentOutput {
   tool: string
   preview: string
   isError: boolean

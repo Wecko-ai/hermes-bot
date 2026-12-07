@@ -30,9 +30,9 @@ import path from 'node:path'
  * (OpenRouter's 1_000). Usage is one JSON file in the auto-router state directory.
  */
 
-export const ASSUMED_OUTPUT_TOKENS = 400
-export const CLOUDFLARE_NEURONS_PER_REQUEST = 80
-export const TINY_DAILY_REQUESTS = 200
+const ASSUMED_OUTPUT_TOKENS = 400
+const CLOUDFLARE_NEURONS_PER_REQUEST = 80
+const TINY_DAILY_REQUESTS = 200
 
 const SCOPE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
@@ -58,7 +58,7 @@ export function utcDay(date = new Date()) {
   return date.toISOString().slice(0, 10)
 }
 
-export function parseDailyQuota(value) {
+function parseDailyQuota(value) {
   if (typeof value === 'number' || (typeof value === 'string' && value.trim())) {
     const requests = positive(value)
     return requests
@@ -215,7 +215,7 @@ export function isQuotaExhausted(quota, usage, delta = { requests: 1, tokens: 0,
 }
 
 /** Request-equivalents of a cap. Neurons use the flat per-request estimate. */
-export function requestBudget(quota) {
+function requestBudget(quota) {
   if (!quota) return Number.POSITIVE_INFINITY
   const caps = []
   if (quota.requests > 0) caps.push(quota.requests)

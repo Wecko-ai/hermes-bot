@@ -11,7 +11,7 @@ import { HermesRpcError, type HermesClient } from './hermes'
  *  The former ids (see DELEGATE_LEGACY_IDS) stay aliases. */
 export const DELEGATE_MODEL_SENTINEL = 'hermesbot:delegate'
 /** Former ids of the same mode, still accepted everywhere (stored chats, crons, profile defaults). */
-export const DELEGATE_LEGACY_IDS = ['hermesbot:oyakata', 'hermesbot/oyakata', 'hermesbot:chef-qwen', 'hermesbot/chef-qwen'] as const
+const DELEGATE_LEGACY_IDS = ['hermesbot:oyakata', 'hermesbot/oyakata', 'hermesbot:chef-qwen', 'hermesbot/chef-qwen'] as const
 /** The chef the gateway uses for this mode (shown next to « Delegate » until a turn names another). */
 export const DELEGATE_DEFAULT_CHEF = 'cursor/grok-4.7'
 
@@ -24,7 +24,7 @@ export function isDelegateModel(model: string | undefined | null) {
 export const DELEGATE_GET_METHOD = 'plugin.chef-worker.delegate.get'
 export const DELEGATE_SET_METHOD = 'plugin.chef-worker.delegate.set'
 
-export type DelegateSource = 'chat' | 'bot-default' | 'off' | 'local-override' | ''
+type DelegateSource = 'chat' | 'bot-default' | 'off' | 'local-override' | ''
 
 export interface DelegateState {
   /** The bot's gateway serves the toggle (plugin chef-worker 0.3+ enabled on the profile). */
@@ -66,7 +66,7 @@ const asObject = (value: unknown): Record<string, unknown> => (value && typeof v
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
-export function parseDelegateState(value: unknown): DelegateState {
+function parseDelegateState(value: unknown): DelegateState {
   const data = asObject(value)
   const worker = asObject(data.worker)
   const botDefault = asObject(data.bot_default)

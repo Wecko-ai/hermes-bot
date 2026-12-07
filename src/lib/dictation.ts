@@ -81,7 +81,7 @@ export function joinTranscript(base: string, words: string) {
 
 // ── Controller ───────────────────────────────────────────────────────────────
 
-export type DictationPhase = 'idle' | 'starting' | 'listening' | 'finishing'
+type DictationPhase = 'idle' | 'starting' | 'listening' | 'finishing'
 
 /** What durably prevents dictating: the mic button then looks disabled, and a click repeats the reason. */
 export type DictationBlock = 'permission' | 'unavailable' | 'noMicrophone' | 'language'

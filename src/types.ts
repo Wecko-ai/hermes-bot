@@ -198,12 +198,7 @@ export interface Routine {
   runs?: RoutineRun[]
 }
 
-export interface BotDetails {
-  bot: Bot
-  routines: Routine[]
-}
-
-export interface GatewayHealth {
+interface GatewayHealth {
   connected: boolean
   label: string
   version?: string

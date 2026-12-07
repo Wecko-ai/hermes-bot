@@ -7,6 +7,7 @@ import { compactNumber, modelLabel } from '../lib/model'
 import { mergeUsage } from '../lib/hermes'
 import { usageLooksLikeFallback } from '../lib/usage-fallback'
 import { dateTime } from '../lib/time'
+import { UsageStat } from './UsageStat'
 
 export interface UsageDetails {
   usage: SessionUsage | null
@@ -33,12 +34,8 @@ const exact = (value: number) => value.toLocaleString(locale())
 const money = (value: number) => i18n.t('usage.money', { value: value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
 const tokensTitle = (value: number) => i18n.t('usage.tokens', { value: exact(value) })
 
-function Stat({ label, value, title }: { label: string; value: string; title?: string }) {
-  return <div className="usage-stat" title={title}><dt>{label}</dt><dd>{value}</dd></div>
-}
-
 function tokenStat(label: string, value: number | undefined) {
-  return value === undefined ? null : <Stat key={label} label={label} value={compactNumber(value)} title={tokensTitle(value)} />
+  return value === undefined ? null : <UsageStat key={label} label={label} value={compactNumber(value)} title={tokensTitle(value)} />
 }
 
 function Row({ label, value, share, title }: { label: string; value: string; share: number; title?: string }) {
@@ -133,13 +130,13 @@ export function UsageTab({ slug, sessionId, configuredModel, running, live, load
           {tokenStat(t('usage.reasoning'), usage.reasoningTokens)}
           {tokenStat(t('usage.total'), usage.totalTokens)}
           {tokenStat(t('usage.lastTurn'), usage.lastTurnTokens)}
-          {usage.apiCalls !== undefined && <Stat label={t('usage.apiCalls')} value={exact(usage.apiCalls)} />}
-          {usage.compressions !== undefined && <Stat label={t('usage.compressions')} value={exact(usage.compressions)} />}
-          {usage.cacheHitPercent !== undefined && <Stat label={t('usage.cacheHit')} value={`${Math.round(usage.cacheHitPercent)} %`} />}
-          {usage.averageTps > 0 && <Stat label={t('usage.throughput')} value={t('usage.perSecond', { value: Math.round(usage.averageTps) })} />}
-          {usage.averageLatency !== undefined && <Stat label={t('usage.latency')} value={`${usage.averageLatency.toLocaleString(locale())} s`} />}
-          {usage.activeSubagents !== undefined && <Stat label={t('usage.subagents')} value={exact(usage.activeSubagents)} />}
-          {usage.costUsd !== undefined && <Stat label={t('usage.cost')} value={money(usage.costUsd)} />}
+          {usage.apiCalls !== undefined && <UsageStat label={t('usage.apiCalls')} value={exact(usage.apiCalls)} />}
+          {usage.compressions !== undefined && <UsageStat label={t('usage.compressions')} value={exact(usage.compressions)} />}
+          {usage.cacheHitPercent !== undefined && <UsageStat label={t('usage.cacheHit')} value={`${Math.round(usage.cacheHitPercent)} %`} />}
+          {usage.averageTps > 0 && <UsageStat label={t('usage.throughput')} value={t('usage.perSecond', { value: Math.round(usage.averageTps) })} />}
+          {usage.averageLatency !== undefined && <UsageStat label={t('usage.latency')} value={`${usage.averageLatency.toLocaleString(locale())} s`} />}
+          {usage.activeSubagents !== undefined && <UsageStat label={t('usage.subagents')} value={exact(usage.activeSubagents)} />}
+          {usage.costUsd !== undefined && <UsageStat label={t('usage.cost')} value={money(usage.costUsd)} />}
         </dl>
       )}
       {usage?.plan && <p className="usage-note">{t('usage.planUsed', { label: usage.plan.label, percent: Math.round(usage.plan.usedPercent) })}{usage.plan.resetsAt ? t('usage.planResets', { date: dateTime(new Date(usage.plan.resetsAt).toISOString()) }) : ''}</p>}
@@ -161,11 +158,11 @@ export function UsageTab({ slug, sessionId, configuredModel, running, live, load
         <>
           <h3 className="usage-heading">{t('usage.lastDays', { days: history.days })}</h3>
           <dl className="usage-grid">
-            <Stat label={t('usage.tokensLabel')} value={compactNumber(historyTotal)} title={tokensTitle(historyTotal)} />
+            <UsageStat label={t('usage.tokensLabel')} value={compactNumber(historyTotal)} title={tokensTitle(historyTotal)} />
             {tokenStat(t('usage.cacheRead'), history.cacheReadTokens)}
-            <Stat label={t('usage.sessions')} value={exact(history.sessions)} />
-            <Stat label={t('usage.apiCalls')} value={exact(history.apiCalls)} />
-            {history.costUsd > 0 && <Stat label={t('usage.estimatedCost')} value={money(history.costUsd)} />}
+            <UsageStat label={t('usage.sessions')} value={exact(history.sessions)} />
+            <UsageStat label={t('usage.apiCalls')} value={exact(history.apiCalls)} />
+            {history.costUsd > 0 && <UsageStat label={t('usage.estimatedCost')} value={money(history.costUsd)} />}
           </dl>
           {historyTotal > 0 && <DailyChart history={history} />}
           {history.models.length > 0 && <h3 className="usage-heading">{t('usage.byModel')}</h3>}

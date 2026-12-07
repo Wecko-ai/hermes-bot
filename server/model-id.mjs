@@ -5,7 +5,7 @@
  * (`@cf/meta/…`, `provider/model`, `vendor/name:free`). Length is capped at 200.
  */
 
-export const MODEL_ID_MAX = 200
+const MODEL_ID_MAX = 200
 
 const MODEL_ID = /^[@A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/
 

@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRequire } from 'node:module'
-
-const { localMediaPath, revealMedia, REVEAL_EXTENSIONS } = createRequire(import.meta.url)('./reveal-media.cjs')
+import { localMediaPath, revealMedia, REVEAL_EXTENSIONS } from './reveal-media.cjs'
 
 const file = { isFile: () => true }
 const directory = { isFile: () => false }

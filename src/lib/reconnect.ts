@@ -1,5 +1,5 @@
 /** Waits between automatic reconnection attempts: 1 s, 2 s, 5 s, 10 s, then every 15 s. */
-export const RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 15_000]
+const RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 15_000]
 
 /** Heartbeat while connected and visible: a silent socket counts as dropped. */
 export const HEARTBEAT_MS = 25_000

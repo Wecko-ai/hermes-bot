@@ -30,9 +30,9 @@ export const BAND_COUNT = 12
 
 // ── Desktop ──────────────────────────────────────────────────────────────────
 
-export type SpeechBridge = NonNullable<NonNullable<Window['hermesBot']>['speech']>
+type SpeechBridge = NonNullable<NonNullable<Window['hermesBot']>['speech']>
 
-export class DesktopSpeechEngine implements SpeechEngine {
+class DesktopSpeechEngine implements SpeechEngine {
   constructor(private readonly bridge: SpeechBridge) {}
   voices() { return this.bridge.voices().catch(() => []) }
   say(utterance: SpeechUtterance) { return this.bridge.say(utterance).catch(() => false) }
@@ -68,7 +68,7 @@ export function simulatedLevel(tick: number, energy = 1): { rms: number; bands: 
 
 // ── Browser ──────────────────────────────────────────────────────────────────
 
-export class BrowserSpeechEngine implements SpeechEngine {
+class BrowserSpeechEngine implements SpeechEngine {
   private readonly emitter = new Emitter()
   private readonly queue: SpeechUtterance[] = []
   private current: { id: number; timer: ReturnType<typeof setInterval>; utterance: SpeechSynthesisUtterance } | null = null
@@ -137,7 +137,7 @@ export interface FakeSpeechOptions {
   refuse?: boolean
 }
 
-export const DEMO_VOICES: SpeechVoice[] = [
+const DEMO_VOICES: SpeechVoice[] = [
   { id: 'demo.en-GB.daniel', name: 'Daniel', language: 'en-GB', quality: 'enhanced' },
   { id: 'demo.fr-FR.thomas', name: 'Thomas', language: 'fr-FR', quality: 'enhanced' },
 ]

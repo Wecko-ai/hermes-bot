@@ -98,7 +98,3 @@ export function diffLines(before, after) {
   }
   return lines
 }
-
-export function repoSkillsDir(root) {
-  return path.join(root, 'skills')
-}

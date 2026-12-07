@@ -11,7 +11,7 @@ import { documentUrl, openableDocument, type MediaRef } from '../lib/media'
 /** What is kept of a transcript on screen: its end, where the child is now. */
 const TAIL_CHARS = 4000
 /** A finished child stays this long in the chat, the time to see it end; the Subagents tab keeps it. */
-export const FINISHED_LINGER_MS = 8_000
+const FINISHED_LINGER_MS = 8_000
 
 interface SubagentsPanelProps {
   entries: SubagentEntry[]

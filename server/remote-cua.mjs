@@ -10,9 +10,9 @@ const PROFILE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
 const HOST = /^[A-Za-z0-9_][A-Za-z0-9._:-]{0,252}$/
 const USER = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/
 /** One HermesBot per Mac: a stable viewer id, so a hand back still works after the app restarts. */
-export const REMOTE_CUA_VIEWER = 'hermesbot'
+const REMOTE_CUA_VIEWER = 'hermesbot'
 
-export const profileHome = (root, profile) => (profile === 'default' ? root : path.join(root, 'profiles', profile))
+const profileHome = (root, profile) => (profile === 'default' ? root : path.join(root, 'profiles', profile))
 
 const scalar = (text) => {
   let value = String(text).split(' #')[0].trim()

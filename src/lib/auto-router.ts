@@ -81,7 +81,7 @@ export interface AutoRouteDecision {
   triage?: AutoTriageMeta
 }
 
-export interface AutoTriageMeta {
+interface AutoTriageMeta {
   source: 'rules' | 'local' | 'local-shadow' | 'local-timeout' | 'local-error'
   category: string
   rulesCategory?: string | null

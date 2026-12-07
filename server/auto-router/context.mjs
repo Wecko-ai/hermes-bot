@@ -5,9 +5,9 @@
  */
 
 /** Share of the window kept free for the reply, tool outputs and the next steps of the turn. */
-export const CONTEXT_HEADROOM = 0.25
+const CONTEXT_HEADROOM = 0.25
 /** From this share of the current model's window, Auto compacts when no bigger model can take over. */
-export const AUTO_COMPACT_RATIO = 0.8
+const AUTO_COMPACT_RATIO = 0.8
 /** Window assumed for a model the table does not describe: conservative, most models have at least this. */
 export const UNKNOWN_CONTEXT_WINDOW = 128_000
 
@@ -16,7 +16,7 @@ function positive(value) {
 }
 
 /** `contextWindow` from the scoring table (exact id, bare `custom:` id, else the model's last segment). */
-export function tableContextWindow(table, fullId) {
+function tableContextWindow(table, fullId) {
   const id = String(fullId || '')
   const bare = id.startsWith('custom:') ? id.slice(7) : ''
   const entry = table?.models?.[id] || (bare ? table?.models?.[bare] : null) || table?.models?.[id.split('/').slice(-1)[0]]

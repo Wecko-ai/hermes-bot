@@ -1,8 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import speechModule from './speech.cjs'
-
-const { createSpeech, maySay, parseEvent, sayLine, parseVoices } = speechModule
+import { createSpeech, maySay, parseEvent, sayLine, parseVoices } from './speech.cjs'
 
 function fakeChild() {
   const child = new EventEmitter()

@@ -285,7 +285,7 @@ const bigrams = (text: string) => {
 }
 
 /** Dice coefficient of the character bigrams: 1 for the same text, near 0 for unrelated ones. */
-export function similarity(a: string, b: string): number {
+function similarity(a: string, b: string): number {
   if (a === b) return a ? 1 : 0
   if (a.length < 2 || b.length < 2) return 0
   const left = bigrams(a)

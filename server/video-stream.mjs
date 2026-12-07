@@ -6,6 +6,7 @@ import { createReadStream } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { expandHome } from './shared-utils.mjs'
 
 export const VIDEO_CONTENT_TYPES = {
   mp4: 'video/mp4',
@@ -29,12 +30,6 @@ export function defaultVideoRoots(home) {
     path.join(home, '.hermes', 'cache'),
     path.join(home, '.hermes', 'profiles'),
   ]
-}
-
-export function expandHome(raw, home) {
-  if (raw === '~') return home
-  if (raw.startsWith('~/')) return path.join(home, raw.slice(2))
-  return raw
 }
 
 /** Absolute folder prefixes. Empty or invalid entries are dropped. An empty result is the default list. */

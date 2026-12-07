@@ -3,10 +3,10 @@ import { KeyRound, Minus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 /** What a vault sheet asks for: drives the reminder line and the minimized pill. */
-export type RequestAsk = 'login' | 'master' | 'code' | 'signup'
+type RequestAsk = 'login' | 'master' | 'code' | 'signup'
 
 /** Host of an origin for the pill (`https://a.b/` gives `a.b`), the raw text otherwise. */
-export const siteLabel = (site: string) => {
+const siteLabel = (site: string) => {
   try { return new URL(site).host || site } catch { return site }
 }
 

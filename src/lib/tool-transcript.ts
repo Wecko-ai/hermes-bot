@@ -15,7 +15,7 @@ import { i18n } from '../i18n'
  * that is still arriving at the end of a stream.
  */
 
-export type ToolStepKind = 'shell' | 'read' | 'write' | 'search' | 'generic'
+type ToolStepKind = 'shell' | 'read' | 'write' | 'search' | 'generic'
 
 export interface ToolStep {
   kind: ToolStepKind

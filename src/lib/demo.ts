@@ -142,7 +142,7 @@ const ROSTER: [BotSlug, string, SectionId, number, Partial<Bot>][] = [
   ['echo', 'Echo', 'travel', 33, {}],
 ]
 
-export interface DemoRoomData {
+interface DemoRoomData {
   room: Room
   events: RoomEvent[]
   driver: RoomDriverStatus

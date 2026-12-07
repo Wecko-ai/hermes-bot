@@ -53,7 +53,7 @@ export function prettyModelName(chosen: string) {
 }
 
 /** Name from the table's label when there is one (« GPT-5.6 Sol (Cursor) » → « GPT 5.6 Sol »), else from the id. */
-export function autoRouteModelName(chosen: string, label?: string) {
+function autoRouteModelName(chosen: string, label?: string) {
   if (!label?.trim()) return prettyModelName(chosen)
   let name = label.replace(/\s*\([^)]*\)\s*$/, '').trim()
   name = name.replace(/^GPT-(?=\d)/i, 'GPT ')

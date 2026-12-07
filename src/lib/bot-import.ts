@@ -4,7 +4,6 @@ import {
   type BotCreated,
   type BotDraft,
   modelIssue,
-  profileNameFrom,
   waitUntilListed,
 } from './bot-create'
 import { BotManageError, updateBotCard } from './bot-manage'
@@ -99,8 +98,4 @@ export async function createBotFromTemplate(
     modelIssue: await modelIssue(client, draft.slug),
     listed,
   }
-}
-
-export function slugFromTemplateTitle(title: string) {
-  return profileNameFrom(title)
 }

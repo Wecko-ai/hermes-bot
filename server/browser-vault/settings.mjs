@@ -11,7 +11,7 @@ import { BrowserVaultError } from './errors.mjs'
  * - `autoSignup`: sign-ups go through without a card.
  * - `shareCredentials`: every bot may list and fill every stored credential, whatever its bot list.
  */
-export const DEFAULT_SETTINGS = Object.freeze({ autoSignup: false, shareCredentials: false })
+const DEFAULT_SETTINGS = Object.freeze({ autoSignup: false, shareCredentials: false })
 
 /** Known keys only, strict booleans: anything else is the default. */
 export function parseSettings(value) {
@@ -19,7 +19,7 @@ export function parseSettings(value) {
 }
 
 /** What the app sends: every key it changes must be a boolean, unknown keys are refused. */
-export function settingsPatch(body) {
+function settingsPatch(body) {
   const keys = Object.keys(body || {})
   if (!keys.length || keys.some((key) => !(key in DEFAULT_SETTINGS) || typeof body[key] !== 'boolean')) {
     throw new BrowserVaultError('invalid_settings', 400)

@@ -231,7 +231,7 @@ export function markMessageFailed(items: ChatMessage[], id: string) {
   return items.map((item) => item.id === id ? { ...item, failed: true } : item)
 }
 
-export interface SyncedChat {
+interface SyncedChat {
   chat: ActiveChat
   messages: ChatMessage[]
   routines: Routine[]

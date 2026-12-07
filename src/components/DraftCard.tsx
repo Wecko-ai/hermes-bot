@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Send } from 'lucide-react'
 import { approvalAccepted } from '../lib/approval'
+import { readDiscarded, writeDiscarded } from '../lib/discarded'
 import { approvedDraftPrompt, canSendDraft, parseDraftBlock, type DraftChannel, type MessageDraft } from '../lib/draft'
 import type { ChatMessage } from '../types'
 
@@ -18,19 +19,11 @@ const edits = new Map<string, MessageDraft>()
 const DISCARDED_KEY = 'hermesbot-draft-discarded'
 const CHANNELS: DraftChannel[] = ['x', 'slack', 'telegram']
 
-function readDiscarded(): string[] {
-  try { return JSON.parse(localStorage.getItem(DISCARDED_KEY) || '[]') } catch { return [] }
-}
-
-function writeDiscarded(keys: string[]) {
-  try { localStorage.setItem(DISCARDED_KEY, JSON.stringify(keys.slice(-200))) } catch { /* storage unavailable */ }
-}
-
 function DraftEditor({ draft, context }: { draft: MessageDraft; context: DraftContextValue }) {
   const { t } = useTranslation()
   const key = `${context.profile}:${draft.id}`
   const [value, setValue] = useState(() => edits.get(key) ?? draft)
-  const [discarded, setDiscarded] = useState(() => readDiscarded().includes(key))
+  const [discarded, setDiscarded] = useState(() => readDiscarded(DISCARDED_KEY).includes(key))
   const [busy, setBusy] = useState(false)
   const change = (changes: Partial<MessageDraft>) => {
     const next = { ...value, ...changes }
@@ -39,7 +32,8 @@ function DraftEditor({ draft, context }: { draft: MessageDraft; context: DraftCo
   }
   const discard = (state: boolean) => {
     setDiscarded(state)
-    writeDiscarded(state ? [...readDiscarded(), key] : readDiscarded().filter((item) => item !== key))
+    const current = readDiscarded(DISCARDED_KEY)
+    writeDiscarded(DISCARDED_KEY, state ? [...current, key] : current.filter((item) => item !== key))
     edits.delete(key)
   }
   const send = async () => {

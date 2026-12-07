@@ -2,16 +2,7 @@ import { WebSocket } from 'ws'
 import { BrowserVaultError } from './errors.mjs'
 import { normalizeOrigin } from './store.mjs'
 import { federatedSignIn } from './sso.mjs'
-
-const loopback = (hostname) => ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(hostname)
-
-/** `ws:` on a loopback host, and only on the CDP port this vault was given. */
-function allowedDebuggerSocket(raw, expectedPort) {
-  let url
-  try { url = new URL(String(raw || '')) } catch { return false }
-  if (url.protocol !== 'ws:' || !loopback(url.hostname) || url.username || url.password) return false
-  return (url.port || '80') === expectedPort
-}
+import { allowedDebuggerSocket, isLoopbackHost as loopback } from '../shared-utils.mjs'
 
 class CdpConnection {
   constructor(url, expectedPort) {
@@ -208,13 +199,8 @@ export const FILL_CODE = `function(code) {
   return { filled: ['code'] }
 }`
 
-// Sign-up, before anything is stored: how many fields the lookup found. Takes no value.
-export const COUNT_SIGNUP_FIELDS = `function() {
-  return { identifier: Boolean(this[0]), passwords: Math.max(0, this.length - 1) }
-}`
-
 /** Counts fields and checks location.href. No secret is passed in. */
-export const INSPECT_DOCUMENT = `function(expectedOrigin, kind) {
+const INSPECT_DOCUMENT = `function(expectedOrigin, kind) {
   ${HREF_GUARD}
   ${PAGE_HELPERS}
   ${CHOOSE_FIELDS}

@@ -9,14 +9,14 @@ const asObject = (value: unknown): Json => (value && typeof value === 'object' &
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const list = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
 
-export const EMAIL_DRAFTS_METHOD = 'plugin.email-drafts.api'
-export type EmailDraftStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'discarded'
-export type EmailDraftMode = 'approval' | 'allow' | 'disabled'
+const EMAIL_DRAFTS_METHOD = 'plugin.email-drafts.api'
+type EmailDraftStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'discarded'
+type EmailDraftMode = 'approval' | 'allow' | 'disabled'
 const STATUSES = new Set<EmailDraftStatus>(['pending', 'sending', 'sent', 'failed', 'discarded'])
 const MODES = new Set<EmailDraftMode>(['approval', 'allow', 'disabled'])
 
 export interface EmailDraftRules { mode: EmailDraftMode; allowed: string[] }
-export interface EmailDraftAttachment { path: string; name: string; size: number | null }
+interface EmailDraftAttachment { path: string; name: string; size: number | null }
 export interface EmailDraft {
   id: string
   rev: number
@@ -87,7 +87,7 @@ export const needsAttention = (draft: EmailDraft) =>
 /** "a@b.co, Sam <s@x.io>" → addresses; the plugin validates them again. */
 export const splitAddresses = (value: string) => value.split(/[,;]/).map((item) => item.trim()).filter(Boolean)
 const ADDRESS = /^(?:[^<>]*<)?[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+>?$/
-export const validAddressList = (value: string) => splitAddresses(value).every((item) => ADDRESS.test(item))
+const validAddressList = (value: string) => splitAddresses(value).every((item) => ADDRESS.test(item))
 
 export interface EmailDraftEdits { to: string; cc: string; subject: string; body: string }
 export const editsOf = (draft: EmailDraft): EmailDraftEdits => ({ to: draft.to.join(', '), cc: draft.cc.join(', '), subject: draft.subject, body: draft.body })
@@ -100,7 +100,7 @@ export const formatSize = (bytes: number | null) =>
 
 export class EmailDraftsUnavailable extends Error {}
 /** A refusal or a failed send. A failed send still carries the draft as it is now (status `failed`, its error). */
-export class EmailDraftRefused extends Error {
+class EmailDraftRefused extends Error {
   constructor(message: string, public draft: EmailDraft | null) { super(message) }
 }
 

@@ -2,6 +2,7 @@ import { createContext, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Mail } from 'lucide-react'
 import { approvalAccepted } from '../lib/approval'
+import { readDiscarded, writeDiscarded } from '../lib/discarded'
 import { approvedMailPrompt, canSendMail, parseMailBlock, type MailDraft } from '../lib/mail'
 import type { ChatMessage } from '../types'
 
@@ -19,19 +20,11 @@ export const MailContext = createContext<MailContextValue | null>(null)
 const edits = new Map<string, MailDraft>()
 const DISCARDED_KEY = 'hermesbot-mail-discarded'
 
-function readDiscarded(): string[] {
-  try { return JSON.parse(localStorage.getItem(DISCARDED_KEY) || '[]') } catch { return [] }
-}
-
-function writeDiscarded(keys: string[]) {
-  try { localStorage.setItem(DISCARDED_KEY, JSON.stringify(keys.slice(-200))) } catch { /* storage unavailable */ }
-}
-
 function MailCard({ draft, context }: { draft: MailDraft; context: MailContextValue }) {
   const { t } = useTranslation()
   const key = `${context.profile}:${draft.id}`
   const [value, setValue] = useState(() => edits.get(key) ?? draft)
-  const [discarded, setDiscarded] = useState(() => readDiscarded().includes(key))
+  const [discarded, setDiscarded] = useState(() => readDiscarded(DISCARDED_KEY).includes(key))
   const [busy, setBusy] = useState(false)
   const change = (changes: Partial<MailDraft>) => {
     const next = { ...value, ...changes }
@@ -40,7 +33,8 @@ function MailCard({ draft, context }: { draft: MailDraft; context: MailContextVa
   }
   const discard = (state: boolean) => {
     setDiscarded(state)
-    writeDiscarded(state ? [...readDiscarded(), key] : readDiscarded().filter((item) => item !== key))
+    const current = readDiscarded(DISCARDED_KEY)
+    writeDiscarded(DISCARDED_KEY, state ? [...current, key] : current.filter((item) => item !== key))
     edits.delete(key)
   }
   const send = async () => {

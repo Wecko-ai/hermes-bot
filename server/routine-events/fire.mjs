@@ -1,6 +1,6 @@
 const PROMPT_TAIL = '\n\n---\n'
 
-export async function fetchJobPrompt(fetchGateway, profile, jobId) {
+async function fetchJobPrompt(fetchGateway, profile, jobId) {
   const response = await fetchGateway(`/api/cron/jobs/${encodeURIComponent(jobId)}?profile=${encodeURIComponent(profile)}`)
   if (!response.ok) return ''
   const job = await response.json().catch(() => ({}))

@@ -675,7 +675,6 @@ a { color: inherit; }
 
 @media (max-width: 800px) {
   .sidebar { height: 100%; top: 0; left: 0; margin: 0; transform: translateX(-102%); }
-  .sidebar.mobile-open { transform: translateX(0); }
 }
 .bot-row-status.is-waiting { color: var(--warning); }
 .bot-row-status.is-blocked { color: var(--danger); }
