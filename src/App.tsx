@@ -45,16 +45,16 @@ import { requestContext } from './lib/request-context'
 import { attachmentLabel, readDataUrl, type PendingAttachment } from './lib/attachments'
 import { withMentionNote } from './lib/mentions'
 import { agentChatMessages, agentMessagesFromEvent } from './lib/inter-agent'
-import { cavemanApiText, loadModes, modeApiText, voiceApiText, type ChatMode } from './lib/modes'
+import { loadModes, type ChatMode } from './lib/modes'
 import { progressBubbleText, shouldRecordProgress } from './lib/progress'
 import { expandToolMessage, parseToolTranscript, transcriptStepLabel } from './lib/tool-transcript'
 import { serverApprovalPrompt } from './lib/approval'
-import { turnStyleNotes } from './lib/turn-style'
+import { styledApiText, type TurnStyle } from './lib/turn-style'
 import { VoiceOverlay } from './components/VoiceOverlay'
 import { VoiceSession } from './lib/voice-session'
 import { createSpeechEngine } from './lib/speech-engines'
 import { createDictationEngine } from './lib/dictation-engines'
-import { priorityApiText, type DeliveryMode } from './lib/delivery'
+import { queuedApiText, type DeliveryMode } from './lib/delivery'
 import { probeModel, type ModelProbe } from './lib/model-probe'
 import { pullSharedSettingsSoon, syncSharedSettings } from './lib/shared-settings'
 import { botActionError, runBotAction, type BotAction } from './lib/bot-actions'
@@ -65,7 +65,7 @@ import type { MediaRef } from './lib/media'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { BotEditDialog } from './components/BotEditDialog'
 import { ImportBotDialog } from './components/ImportBotDialog'
-import { loadMemorySummary, sharedMemoryApiText } from './lib/shared-memory'
+import { loadMemorySummary, memoryForTurn, sharedMemoryApiText } from './lib/shared-memory'
 import { i18n, resolveLanguage } from './i18n'
 import { dictationLanguageCode, getSettings, selectableModels, updateSettings, useSettings, type ThemeChoice } from './lib/settings'
 import { createReconnector, HEARTBEAT_MS, HEARTBEAT_TIMEOUT_MS } from './lib/reconnect'
@@ -88,8 +88,6 @@ const MemoSidebar = memo(Sidebar)
 
 const DEMO = new URLSearchParams(location.search).get('demo') === '1'
 
-/** How a turn is worded for the model: caveman from the composer, the voice note from the voice mode. */
-type TurnStyle = { caveman: boolean; backgroundTask: boolean; toneCharter: boolean; voice?: { cutShort: boolean } }
 /** The hands-free conversation of the desktop app's main process (the demo pretends). */
 function voiceConversation() {
   if (DEMO) return { open: async () => true, close: () => {} }
@@ -102,14 +100,6 @@ function voiceConversation() {
   }
 }
 
-const styledApiText = (prompt: string, mode: ChatMode, style: TurnStyle) => {
-  const modeLayer = style.voice
-    ? voiceApiText(prompt, modeApiText(prompt, mode), style.voice.cutShort)
-    : cavemanApiText(prompt, modeApiText(prompt, mode), style.caveman)
-  const result = turnStyleNotes(modeLayer, prompt, { backgroundTask: style.backgroundTask, toneCharter: style.toneCharter })
-  if (result === prompt && !modeLayer) return undefined
-  return result
-}
 const DEMO_ROOM = DEMO && new URLSearchParams(location.search).get('room') === '1'
 const DEMO_ROOM_CAPABILITIES: RoomCapabilities = {
   protocol_version: 1, driver: true, persistent_process: true, authority_gateway_id: 'demo',
@@ -118,6 +108,8 @@ const DEMO_ROOM_CAPABILITIES: RoomCapabilities = {
 const ROOM_LIST_MS = 10_000
 const ROOM_POLL_MS = 2_000
 const MAX_OPEN_DOCUMENTS = 8
+/** Newest history rows read to find what started a finished turn. */
+const TURN_ENDS_HISTORY_LIMIT = 20
 const NO_SUBAGENTS: SubagentRow[] = []
 const NO_AGENT_PROCESSES: AgentProcess[] = []
 /** Reads the turns of every bot. Hermes Desktop re-reads its roster every 5 s. */
@@ -219,6 +211,8 @@ export default function App() {
   /** One in-flight audience read per bot, so a late history result cannot classify the next turn. */
   const turnAudience = useRef(new Map<string, number>())
   const memorySummaryRef = useRef('')
+  /** Sessions that already got the shared-memory summary: Hermes replays `api_text` on later turns. */
+  const memorySentSessionsRef = useRef<Set<string>>(new Set())
 
   const [auth, setAuth] = useState<'checking' | 'login' | 'ready'>(DEMO ? 'ready' : 'checking')
   const [authError, setAuthError] = useState('')
@@ -933,7 +927,9 @@ export default function App() {
       const sessionId = bot?.sessionId || getCached(slug)?.chat.sessionId
       if (!sessionId) return null
       const fromHistory = async () => {
-        const history = await client.request('session.history', { profile: slug, session_id: sessionId })
+        // `limit` keeps the newest rows (the gateway pages from the end), enough for the turn's user row.
+        // No `since_id`: the cache may already hold this turn's rows. A longer turn falls back to events.
+        const history = await client.request('session.history', { profile: slug, session_id: sessionId, limit: TURN_ENDS_HISTORY_LIMIT })
         const messages = Array.isArray(history?.messages) ? history.messages : []
         return turnEndsFromRows(messages)
       }
@@ -2032,10 +2028,18 @@ export default function App() {
   }
   selectBotRef.current = selectBot
 
-  const turnApiText = useCallback((prompt: string, mode: ChatMode, style: TurnStyle) =>
-    sharedMemoryApiText(styledApiText(prompt, mode, style), memorySummaryRef.current), [])
   // Without an explicit mode (email card, suggestions), the turn is a normal turn with nothing added,
-  // not even the caveman note: an approved email must go out as it was approved.
+  // not even the caveman note or shared memory: an approved email must go out as it was approved.
+  // Shared memory goes out once per session: Hermes keeps it in `api_content` and replays it.
+  const turnApiText = useCallback((prompt: string, mode: ChatMode, style: TurnStyle, sessionId: string, withMemory: boolean) => {
+    const styled = styledApiText(prompt, mode, style)
+    const summary = memoryForTurn(memorySummaryRef.current, withMemory, memorySentSessionsRef.current, sessionId)
+    const apiText = sharedMemoryApiText(prompt, styled, summary)
+    return { apiText, memorySent: Boolean(summary.trim()) }
+  }, [])
+  const noteMemorySent = (sent: boolean, ...sessionIds: string[]) => {
+    if (sent) for (const id of sessionIds) memorySentSessionsRef.current.add(id)
+  }
   /** Fills the picker catalog. Shared by every Auto send, including the new-bot welcome turn. */
   const loadModelsFor = async (profile: string, sessionId: string, shown: () => boolean) => {
     const loaded = await loadModelOptions(client, profile, sessionId)
@@ -2113,7 +2117,7 @@ export default function App() {
       if (runningNow) {
         if (onScreen()) setMessages((items) => [...items, userMessage])
         appendCachedMessage(profile, userMessage)
-        return await queueTurn(chat, text, attachments, userMessage, mode, style, delivery === 'priority', submissionId)
+        return await queueTurn(chat, text, attachments, userMessage, mode, style, delivery === 'priority', sentMode !== undefined, submissionId)
       }
       updateCachedChat(profile, { running: true })
       updateBot(profile, { preview: text, timestamp: now, status: 'working' })
@@ -2170,7 +2174,7 @@ export default function App() {
         const { images, fileRefs } = await uploadAttachments(workingChat, attachments, userMessage, text)
         if (onScreen()) setActivity('')
         const prompt = withMentionNote([text, ...fileRefs].join('\n\n'), useRosterStore.getState().bots, profile)
-        const apiText = turnApiText(prompt, mode, style)
+        const { apiText, memorySent } = turnApiText(prompt, mode, style, workingChat.sessionId, sentMode !== undefined)
         const submitted = await submitAutoTurn({
           client,
           chat: workingChat,
@@ -2187,6 +2191,7 @@ export default function App() {
           },
           remember: (track) => { autoTurnRef.current.set(profile, track) },
         })
+        noteMemorySent(memorySent, workingChat.sessionId, submitted.sessionId)
         updateCachedChat(profile, { ...submitted, running: true })
         if (onScreen()) {
           const open = useChatStore.getState().activeChat
@@ -2274,7 +2279,7 @@ export default function App() {
    * Message sent during a turn: queued, Hermes starts it when the turn ends. Priority, it goes into
    * the same queue with a resume instruction, then the current turn is interrupted: so it runs right after.
    */
-  const queueTurn = async (chat: ActiveChat, text: string, attachments: PendingAttachment[], userMessage: ChatMessage, mode: ChatMode, style: TurnStyle, priority: boolean, submissionId?: string) => {
+  const queueTurn = async (chat: ActiveChat, text: string, attachments: PendingAttachment[], userMessage: ChatMessage, mode: ChatMode, style: TurnStyle, priority: boolean, withMemory: boolean, submissionId?: string) => {
     const onScreen = () => stillOnProfile(useRosterStore.getState().selected, chat.profile)
     // Copied before submit: a turn that ends during the await must not be interrupted as if it were this message.
     const generation = chat.executionGeneration
@@ -2282,11 +2287,10 @@ export default function App() {
       const { images, fileRefs } = await uploadAttachments(chat, attachments, userMessage, text)
       if (onScreen()) setActivity('')
       const prompt = withMentionNote([text, ...fileRefs].join('\n\n'), useRosterStore.getState().bots, chat.profile)
-      const modeText = turnApiText(prompt, mode, style)
-      const queuedApiText = priority
-        ? priorityApiText(prompt, modeText)
-        : (mode !== 'exec' || style.caveman || style.voice || memorySummaryRef.current ? modeText : undefined)
-      await submitPromptResuming(chat, prompt, images, { queued: true, apiText: queuedApiText, submissionId })
+      const { apiText: modeText, memorySent } = turnApiText(prompt, mode, style, chat.sessionId, withMemory)
+      // A queued message keeps every note of a normal send (background task and tone included).
+      const submitted = await submitPromptResuming(chat, prompt, images, { queued: true, apiText: queuedApiText(prompt, modeText, priority), submissionId })
+      noteMemorySent(memorySent, chat.sessionId, submitted.sessionId)
       if (priority) {
         const open = useChatStore.getState().activeChat
         const after = open?.sessionId === chat.sessionId ? open.executionGeneration : chat.executionGeneration

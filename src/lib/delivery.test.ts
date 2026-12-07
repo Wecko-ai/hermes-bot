@@ -5,7 +5,7 @@ describe('envoi pendant le travail', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('ajoute la consigne de reprise après le texte, ou après la consigne du mode', () => {
-    expect(priorityApiText('Arrête-toi')).toMatch(/^Arrête-toi\n\n\[HermesBot priority: .*resume the interrupted task/)
+    expect(priorityApiText('Arrête-toi')).toMatch(/^Arrête-toi\n\n\[HermesBot priority: handle this first, then resume your interrupted task where it stopped/)
     expect(priorityApiText('Idée', 'Idée\n\n[HermesBot mode: BRAIN.]')).toMatch(/^Idée\n\n\[HermesBot mode: BRAIN\.\]\n\n\[HermesBot priority:/)
   })
 

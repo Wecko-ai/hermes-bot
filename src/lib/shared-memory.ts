@@ -52,9 +52,18 @@ export async function loadMemorySummary() {
   return fetchJson<{ enabled: boolean; summary: string }>(`${ROUTE}/summary`)
 }
 
-/** Appends the shared-memory note to api_text for this turn only. */
-export function sharedMemoryApiText(apiText: string | undefined, summary: string) {
+/**
+ * Appends the shared-memory summary to what the model reads. Without other notes (`apiText` undefined)
+ * it goes after the prompt: `api_text` replaces the prompt for the model, so it must never lose it.
+ */
+export function sharedMemoryApiText(prompt: string, apiText: string | undefined, summary: string) {
   if (!summary.trim()) return apiText
-  const note = apiText ?? ''
-  return `${note}${note ? '\n\n' : ''}${summary}`
+  return `${apiText ?? prompt}\n\n${summary}`
+}
+/**
+ * The summary a turn carries: none for a turn sent without an explicit mode (approved email, suggestion,
+ * vault form), and none once the session already got it, since Hermes replays `api_text` on later turns.
+ */
+export function memoryForTurn(summary: string, withMemory: boolean, sentSessions: ReadonlySet<string>, sessionId: string) {
+  return withMemory && !sentSessions.has(sessionId) ? summary : ''
 }

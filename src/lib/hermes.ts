@@ -137,7 +137,8 @@ const isoDate = (value: unknown): string | null => {
 
 /** What the user wrote, without the app-only notes added for the bot or a compaction prefix. */
 const COMPACTION_REQUEST = /^(?:\[STILL IN PROGRESS\b[^\]]*\]\s*)+/
-const TURN_INSTRUCTION = /\n?[ \t]*\[HermesBot (?:mode|style):[^\]]*\][ \t]*(?=\n|$)/g
+// Every one-line note the app adds to `api_text` (mode, styles, voice, scope, priority): never shown if one reaches `content`.
+const TURN_INSTRUCTION = /\n?[ \t]*\[HermesBot (?:mode|style|turn style|tone|voice mode|voice|scope|priority)\b[^\]\n]*\][ \t]*(?=\n|$)/g
 const cleanUserText = (text: string) => withoutFileRefs(withoutMentionNote(splitUserImages(text).text))
   .replace(COMPACTION_REQUEST, '')
   .replace(TURN_INSTRUCTION, '')

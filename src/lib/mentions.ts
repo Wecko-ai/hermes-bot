@@ -89,7 +89,7 @@ export function withMentionNote(text: string, bots: Bot[], currentSlug: string) 
     const tag = botMentionTag(bot)
     return `@${tag} = agent profile "${bot.slug}" ("${bot.name}")${tag === bot.slug ? '' : ` (message_agent target: "${bot.slug}")`}`
   })
-  return `${text}\n\n${NOTE_START} — the user is referring to: ${lines.join('; ')}. If they want one of these agents contacted, compose your own message and send it with your message_agent tool; never forward the user’s text verbatim. If this session has no message_agent tool, agent messaging is unavailable here — say so.]`
+  return `${text}\n\n${NOTE_START}: ${lines.join('; ')}. To contact one, write your own message with message_agent, never the user’s text verbatim; if you lack it, say so.]`
 }
 
 /** The note is for the bot only: the user sees just what they wrote, on screen and after a reload. */

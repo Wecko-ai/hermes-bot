@@ -22,6 +22,7 @@ tests/screenshots/
 .env
 .env.*
 !.env.example
+.claude/settings.local.json
 
 # macOS
 .DS_Store

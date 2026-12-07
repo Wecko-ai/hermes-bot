@@ -17,11 +17,19 @@ export const DELIVERY_MODES: { id: DeliveryMode; label: string; title: string }[
   { id: 'priority', get label() { return i18n.t('delivery.priority.label') }, get title() { return i18n.t('delivery.priority.title') } },
 ]
 
-const PRIORITY_NOTE = '[HermesBot priority: the user stopped your current task to send this message. Handle it first. Then resume the interrupted task from where it stopped, unless this message changes or cancels it.]'
+const PRIORITY_NOTE = '[HermesBot priority: handle this first, then resume your interrupted task where it stopped, unless this changes or cancels it.]'
 
 /** What the model reads for a priority message: the mode text if there is one, then the resume instruction. */
 export function priorityApiText(text: string, modeText?: string) {
   return `${modeText ?? text}\n\n${PRIORITY_NOTE}`
+}
+
+/**
+ * `api_text` of a message sent during a turn. Queued, it keeps every note of a normal send (mode,
+ * styles, memory) and stays `undefined` when there is none; priority adds the resume instruction.
+ */
+export function queuedApiText(prompt: string, modeText: string | undefined, priority: boolean) {
+  return priority ? priorityApiText(prompt, modeText) : modeText
 }
 
 export function deliveryPlaceholder(delivery: DeliveryMode, botName: string) {

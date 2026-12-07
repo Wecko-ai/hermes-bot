@@ -37,7 +37,7 @@ export interface KickoffBot {
 /** What the model reads for the first turn: the sentence, then the instruction. */
 export function kickoffApiText({ title, slug, language }: KickoffBot) {
   const tongue = language === 'fr' ? 'French' : 'English'
-  return `${BOT_KICKOFF_TEXT}\n\n[HermesBot onboarding: the user just created you in HermesBot. Your name is ${quoted(title)} and your Hermes profile is ${quoted(slug)}. This is your first conversation with them. Greet the user in two or three sentences, in ${tongue}, and ask what role they want you to have: what you should take care of for them. When they answer, confirm in a few lines what you understood, then record that role durably with the means your runtime gives you (your memory, and your profile instructions in SOUL.md), so you still know it in later conversations. Do nothing else until your role is known.]`
+  return `${BOT_KICKOFF_TEXT}\n\n[HermesBot onboarding: the user just created you. Your name is ${quoted(title)}, Hermes profile ${quoted(slug)}. Greet them in ${tongue} in 2-3 sentences and ask what role they want you to have. When they answer, confirm it briefly, then record it durably (memory and SOUL.md). Do nothing else until your role is known.]`
 }
 
 /**

@@ -11,25 +11,26 @@ describe('modes de travail', () => {
   })
 
   it('interdit l’exécution en BRAIN et en PLAN', () => {
-    for (const mode of ['brain', 'plan'] as const) expect(modeApiText('x', mode)).toContain('Do not change files')
+    for (const mode of ['brain', 'plan'] as const) expect(modeApiText('x', mode)).toContain('do not change files')
   })
 
   it('ajoute la note caveman après la consigne du mode, et rien quand le réglage est coupé', () => {
     expect(cavemanApiText('Fais-le', undefined, false)).toBeUndefined()
-    expect(cavemanApiText('Fais-le', undefined, true)).toMatch(/^Fais-le\n\n\[HermesBot style: caveman\. For this turn only/)
+    expect(cavemanApiText('Fais-le', undefined, true)).toMatch(/^Fais-le\n\n\[HermesBot style: caveman\. For this message only/)
     const brain = modeApiText('Une idée ?', 'brain')
     expect(cavemanApiText('Une idée ?', brain, false)).toBe(brain)
     expect(cavemanApiText('Une idée ?', brain, true)).toMatch(/^Une idée \?\n\n\[HermesBot mode: BRAIN\..*\]\n\n\[HermesBot style: caveman\./s)
   })
 
-  it('ne raccourcit que les réponses du chat', () => {
+  it('garde les valeurs exactes ; la portée chat seul part une fois dans la note commune', () => {
     const note = cavemanApiText('x', undefined, true)
-    for (const kept of ['emails', 'posts', 'messages to others', 'negations exact', 'irreversible actions']) expect(note).toContain(kept)
+    for (const kept of ['numbers, names, paths, commands, negations exact', 'user\'s language', 'Fragments OK']) expect(note).toContain(kept)
+    expect(note).not.toContain('messages to others')
   })
 
   it('donne une longueur et dit qu’elle passe avant le format habituel', () => {
     const note = cavemanApiText('x', undefined, true)
-    for (const rule of ['1 to 3 short lines', 'overrides your usual reply length and format', 'Example:']) expect(note).toContain(rule)
+    for (const rule of ['1-3 short lines', '<50 words', 'override your usual format', 'result first', 'what the user must decide/do', 'E.g. "']) expect(note).toContain(rule)
   })
 
   it('adapte le champ de saisie', () => {
@@ -53,11 +54,10 @@ describe('modes de travail', () => {
 describe('voiceApiText', () => {
   it('adds the voice note after the mode text, and the cut-short note when the voice was interrupted', () => {
     const plain = voiceApiText('Où en est la vidéo ?', undefined)
-    expect(plain).toMatch(/^Où en est la vidéo \?\n\n\[HermesBot voice mode\. For this turn only/)
-    expect(plain).not.toContain('cut your previous spoken reply')
-    expect(plain).toContain('messages to others stay normal')
+    expect(plain).toMatch(/^Où en est la vidéo \?\n\n\[HermesBot voice mode\. For this message only/)
+    expect(plain).not.toContain('cut your last spoken reply')
     const planned = voiceApiText('Plan', modeApiText('Plan', 'plan'), true)
     expect(planned).toMatch(/^Plan\n\n\[HermesBot mode: PLAN\./)
-    expect(planned).toMatch(/\[HermesBot voice mode\.[^\]]+\]\n\[The user cut your previous spoken reply short/)
+    expect(planned).toMatch(/\[HermesBot voice mode\.[^\]]+\]\n\[HermesBot voice: the user cut your last spoken reply short\.\]$/)
   })
 })

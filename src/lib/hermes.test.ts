@@ -107,7 +107,7 @@ describe('messages de la gateway', () => {
 
   it('retire les consignes du tour, la reprise après compaction et les marqueurs de silence du fil', async () => {
     const request = vi.fn(async (method: string) => method === 'session.resume' ? { revision: 1, messages: [
-      { row_id: 1, role: 'user', content: '[STILL IN PROGRESS — this is the active request, restated after the compaction boundary.]\nPrépare deux couvertures.\n\n[HermesBot style: caveman. For this turn only, answer first.]\n\n[HermesBot mode: EXEC. For this turn only, work.]', timestamp: 1_000 },
+      { row_id: 1, role: 'user', content: '[STILL IN PROGRESS — this is the active request, restated after the compaction boundary.]\nPrépare deux couvertures.\n\n[HermesBot style: caveman. For this turn only, answer first.]\n\n[HermesBot mode: EXEC. For this turn only, work.]\n\n[HermesBot turn style: background task. For this message only: ack now.]\n\n[HermesBot tone: warm and concise. For this message only: friendly.]\n\n[HermesBot voice mode. For this message only, spoken.]\n[HermesBot voice: the user cut your last spoken reply short.]\n\n[HermesBot scope: chat reply only — work stays normal.]\n\n[HermesBot priority: the user interrupted your task for this message.]', timestamp: 1_000 },
       { row_id: 2, role: 'assistant', content: 'Passe horaire terminée.\n\n[SILENT]', timestamp: 2_000 },
       { row_id: 3, role: 'assistant', content: '[SILENT]', timestamp: 3_000 },
     ] } : {})

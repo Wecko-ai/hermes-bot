@@ -1,5 +1,5 @@
 // Shared memory: four typed Markdown files (profile, rules, people, workstreams) stored on this machine.
-// Bots can read them through an optional skill; the app may inject a short summary into api_text per turn.
+// Bots can read them through an optional skill; the app may inject a short summary into api_text once per conversation.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -115,9 +115,9 @@ export function searchEntries(filesByType, query, limit = MEMORY_SEARCH_MAX) {
   return hits
 }
 
-/** Short plain-text summary for one-turn api_text injection (English; the model's working language). */
+/** Short plain-text summary the app adds to api_text once per conversation (English; the model's working language). */
 export function summarizeForTurn(filesByType, maxChars = 2000) {
-  const lines = ['[HermesBot shared memory (this turn only). Facts below are shared across bots; do not repeat them back unless asked.]']
+  const lines = ['[HermesBot shared memory, sent once per conversation. Facts below are shared across bots; do not repeat them back unless asked.]']
   for (const type of MEMORY_TYPES) {
     const parsed = parseMemoryFile(filesByType[type] || '', type)
   if (!parsed.entries.length) continue

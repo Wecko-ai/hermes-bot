@@ -1962,7 +1962,7 @@ try {
   await modeRadio('BRAIN').click()
   if (await orionBox.getAttribute('placeholder') !== 'Réfléchir avec Orion') throw new Error('Champ de saisie non adapté au mode.')
   await sendInMode('Test mode brain')
-  if (!lastApiText?.startsWith('Test mode brain\n\n[HermesBot mode: BRAIN.') || !lastApiText.includes('Do not change files')) throw new Error(`api_text BRAIN : ${lastApiText}`)
+  if (!lastApiText?.startsWith('Test mode brain\n\n[HermesBot mode: BRAIN.') || !lastApiText.includes('do not change files')) throw new Error(`api_text BRAIN : ${lastApiText}`)
   if (await page.locator('.messages-scroll').getByText('HermesBot mode').count()) throw new Error('La consigne du mode est visible.')
   await page.locator('[data-bot=nova]').click()
   await page.locator('[data-bot=nova].is-selected').waitFor()
@@ -1999,11 +1999,13 @@ try {
   await page.locator('[data-bot=orion].is-selected').waitFor()
   if (await orionBox.inputValue() !== 'Fais plutôt la version courte') throw new Error('Brouillon perdu au retour sur le bot.')
   if (!(await page.evaluate(() => localStorage.getItem('hermesbot-drafts') || '')).includes('Fais plutôt la version courte')) throw new Error('Le brouillon n’est pas gardé pour la prochaine ouverture.')
-  // File: goes out with `queued`, no instruction, and stays visible as "En file".
+  // File: goes out with `queued`, no mode or priority instruction (only the optional background-task note,
+  // kept like a normal send), and stays visible as "En file".
   await delivery('File').click()
   await orionBox.press('Enter')
   for (let attempt = 0; attempt < 40 && !queuedPrompts.length; attempt += 1) await delay(25)
-  if (queuedPrompts[0]?.text !== 'Fais plutôt la version courte' || queuedPrompts[0].apiText !== undefined) throw new Error(`File : ${JSON.stringify(queuedPrompts)}`)
+  const queuedApi = queuedPrompts[0]?.apiText
+  if (queuedPrompts[0]?.text !== 'Fais plutôt la version courte' || (queuedApi !== undefined && (!queuedApi.startsWith('Fais plutôt la version courte\n\n[HermesBot turn style: background task.') || /\[HermesBot (?:mode|priority)/.test(queuedApi)))) throw new Error(`File : ${JSON.stringify(queuedPrompts)}`)
   await page.locator('.message-user').filter({ hasText: 'Fais plutôt la version courte' }).locator('.message-delivery').getByText('En file').waitFor({ timeout: 2_000 })
   if (await orionBox.inputValue()) throw new Error('Le message envoyé reste dans le champ.')
   if (await delivery('Attendre').getAttribute('aria-checked') !== 'true') throw new Error('Après un envoi, retour à Attendre.')
@@ -2270,7 +2272,7 @@ try {
     const seen = { state: await voiceState.textContent(), caption: await voiceOverlay.locator('.voice-caption').textContent(), notice: await voiceOverlay.locator('.voice-notice').textContent(), calls: (await page.evaluate(() => window.__dictation.calls.slice(-4))) }
     throw new Error(`Mode voix : envoi ${promptCalls - promptsBeforeVoice}, « ${lastPromptText} » ${JSON.stringify(seen)} ${errors.join(' | ')}`)
   }
-  if (!lastApiText?.startsWith('Résume ma journée\n\n[HermesBot voice mode. For this turn only')) throw new Error(`Mode voix : api_text ${lastApiText}`)
+  if (!lastApiText?.startsWith('Résume ma journée\n\n[HermesBot voice mode. For this message only') || !lastApiText.includes('[HermesBot scope: chat reply only')) throw new Error(`Mode voix : api_text ${lastApiText}`)
   const voiceStart = (await dictationCalls('start')).at(-1)
   if (voiceStart?.localeId !== 'fr-FR' || voiceStart.pauseForMs !== 60_000) throw new Error(`Mode voix : écoute ${JSON.stringify(voiceStart)}`)
   for (let attempt = 0; attempt < 80 && (await speechSaid()).length < 2; attempt += 1) await delay(25)
@@ -3821,7 +3823,7 @@ try {
     await settingsDialog.getByRole('button', { name: 'Fermer les réglages' }).click()
     await settingsDialog.waitFor({ state: 'detached', timeout: 3_000 })
   }
-  const CAVEMAN_NOTE = '[HermesBot style: caveman. For this turn only,'
+  const CAVEMAN_NOTE = '[HermesBot style: caveman. For this message only,'
   await setCaveman(true)
   await sendInMode('Test caveman')
   if (!lastApiText?.startsWith(`Test caveman\n\n${CAVEMAN_NOTE}`) || !lastApiText.includes('messages to others stay normal')) throw new Error(`api_text caveman : ${lastApiText}`)

@@ -4,6 +4,11 @@ Notable changes to HermesBot. The project follows [semantic versioning](https://
 
 ## Unreleased
 
+- Shorter per-message notes: the mode, caveman, voice, background-task, tone, priority, mention and onboarding notes sent in `api_text` are about 40-60 % shorter (worst case about 2,500 to 1,350 characters) and say they apply to this message only, since Hermes keeps `api_text` and replays it on later turns. The "chat reply only" scope clause is sent once instead of in each note, and caveman gets a short background-task note that no longer asks for a long final answer.
+- Fixed: with shared memory on, a message without any other note (EXEC with no style, an approved email, a suggestion) could reach the model as the memory summary alone, without the user's text. The summary now follows the prompt, never goes with an approved email or a suggestion, and is sent once per conversation.
+- Fixed: a message queued during a turn (without priority) lost the background-task and tone notes.
+- Finished-turn notifications read only the newest 20 history rows instead of the whole transcript.
+
 - Paid opt-in models: a model on the dedicated provider `custom:openrouter-hermesbot` (OpenRouter `tencent/hy4-flash`, 1M context) stays selectable in zero-spend mode with a **Paid** tag in the model picker and in Settings > Models. It is never offered to Auto, so only a deliberate choice (or a profile setting) uses it; the zero-spend plugin opens that single route and keeps refusing every other paid model.
 - Removed the isolated local chat (Ollama / oMLX): the "Local" roster entry, its model menu, history, `/api/local-chat*` routes, `OLLAMA_ORIGIN` and the local-chat demo. Local models stay available through Hermes (Splash, oMLX) in the model picker.
 - New optional skill [skills/hermesbot-health-checkup](skills/hermesbot-health-checkup/): a read-only health checkup of a HermesBot install (endpoints, services, logs of the last 24-48 h, auto-router, zero-spend, web backends, repository hygiene), with a list of known benign log signals and a four-part report.
