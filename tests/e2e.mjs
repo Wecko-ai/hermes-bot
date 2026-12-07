@@ -1434,7 +1434,16 @@ try {
     window.__dictation = { calls, state, emit }
     const speechListeners = new Set()
     const speechCalls = []
-    window.__speech = { calls: speechCalls, emit: (event) => speechListeners.forEach((listener) => listener(event)) }
+    let speechCredit = false
+    window.__speech = {
+      calls: speechCalls,
+      emit: (event) => {
+        if (event?.type === 'end' && typeof event.playedMs === 'number' && Number.isFinite(event.playedMs) && event.playedMs >= 1_200) {
+          speechCredit = true
+        }
+        speechListeners.forEach((listener) => listener(event))
+      },
+    }
     // The media test below replaces then deletes the bridge: the voice test puts this one back.
     queueMicrotask(() => { window.__fakeBridge = window.hermesBot })
     window.hermesBot = {
@@ -1444,8 +1453,14 @@ try {
       dictation: {
         prepare: async (localeId) => { calls.push({ method: 'prepare', localeId }); const { access, microphone, exists, onDevice, available } = state; return { access, microphone, exists, onDevice, available } },
         start: async (options) => { calls.push({ method: 'start', ...options }); return state.startResult },
-        conversation: async (action) => { calls.push({ method: 'conversation', action }); return action === 'open' ? Date.now() + 600_000 : 0 },
-        relisten: async (localeId) => { calls.push({ method: 'relisten', localeId }); const { access, microphone, exists, onDevice, available } = state; return { access, microphone, exists, onDevice, available } },
+        conversation: async (action) => { calls.push({ method: 'conversation', action }); speechCredit = action === 'open'; return action === 'open' ? Date.now() + 600_000 : 0 },
+        relisten: async (localeId) => {
+          calls.push({ method: 'relisten', localeId })
+          if (!speechCredit) return { access: 'unavailable', microphone: false, exists: false, onDevice: false, available: false }
+          speechCredit = false
+          const { access, microphone, exists, onDevice, available } = state
+          return { access, microphone, exists, onDevice, available }
+        },
         stop: async () => {
           calls.push({ method: 'stop' })
           setTimeout(() => {
@@ -2230,7 +2245,7 @@ try {
   const voiceTalk = voiceOverlay.locator('.voice-talk')
   const voiceState = voiceOverlay.locator('.voice-state')
   /** Plays every utterance asked so far to its end, as the native helper would. */
-  const speakAll = async () => {
+  const speakAll = async (playedMs = 1_500) => {
     for (let round = 0; round < 6; round += 1) {
       const said = await speechSaid()
       for (const call of said) {
@@ -2238,7 +2253,7 @@ try {
         if (done) continue
         await speechEmit({ type: 'start', id: call.id })
         await speechEmit({ type: 'level', id: call.id, rms: 0.7, bands: [0.2, 0.5, 0.8, 0.9, 0.7, 0.5, 0.4, 0.3, 0.3, 0.2, 0.1, 0.1] })
-        await speechEmit({ type: 'end', id: call.id, interrupted: false })
+        await speechEmit({ type: 'end', id: call.id, interrupted: false, playedMs })
         await page.evaluate((id) => window.__speechEnded.add(id), call.id)
       }
       await delay(80)
@@ -2339,6 +2354,19 @@ try {
   for (let attempt = 0; attempt < 80 && (await callsOf('relisten')).length === relistensAfterReply; attempt += 1) await delay(25)
   if ((await callsOf('relisten')).length !== relistensAfterReply + 1) throw new Error('Mains libres : le micro doit se rouvrir seul après la réponse.')
   await voiceState.getByText('À l’écoute').waitFor({ timeout: 3_000 })
+  // A short spoken reply (< 1200 ms) never earns a hands-free relisten (A2).
+  const saidBeforeShort = (await speechSaid()).length
+  const relistensBeforeShort = (await callsOf('relisten')).length
+  const startsBeforeShort = (await callsOf('start')).length
+  await dictationEmit({ type: 'words', text: 'Rapide.', final: true })
+  await dictationEmit({ type: 'audioEnd' })
+  await dictationEmit({ type: 'done' })
+  for (let attempt = 0; attempt < 80 && (await speechSaid()).length === saidBeforeShort; attempt += 1) await delay(25)
+  await speakAll(100)
+  for (let attempt = 0; attempt < 80 && (await callsOf('relisten')).length === relistensBeforeShort; attempt += 1) await delay(25)
+  await delay(100)
+  if ((await callsOf('start')).length !== startsBeforeShort) throw new Error('Mains libres : une réponse trop courte ne doit pas rouvrir le micro.')
+  await voiceOverlay.locator('.voice-caption').getByText(/En veille/).waitFor({ timeout: 3_000 })
   await handsFreeSwitch.click()
   await voiceState.getByText('Prêt').waitFor({ timeout: 3_000 })
   // A bare "stop" ends the mode without sending anything; Escape too.

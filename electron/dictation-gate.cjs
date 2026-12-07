@@ -15,9 +15,9 @@
 //   again without a new gesture (`mayRelisten`), one listen at a time, only while the window is focused
 //   and visible. Any blur, hide, minimize or navigation (`disarm`) ends the conversation, and so does
 //   `closeConversation`. A new gesture opens a fresh one. The page cannot loop the microphone on its own:
-//   after the first listen, each new one needs a reply spoken by the native voice in between
-//   (`noteSpeechEnd`, from speech.cjs), at most MAX_RELISTENS per conversation, never while a listen
-//   runs, and each lasts RELISTEN_MAX_LISTEN_MS at most;
+//   after the first listen, each new one needs a reply spoken by the native voice for at least
+//   MIN_SPEECH_MS in between (`noteSpeechEnd`, from speech.cjs), at most MAX_RELISTENS per conversation,
+//   never while a listen runs, and each lasts RELISTEN_MAX_LISTEN_MS at most;
 // - while the microphone is open the main process shows a mark on the app's Dock icon, which the
 //   page cannot hide (dictation.cjs `onMicrophone`, main.cjs). macOS's own indicator is the other sign.
 const GESTURE_MS = 2_000
@@ -26,6 +26,7 @@ const MAX_LISTEN_MS = 120_000
 const CONVERSATION_MS = 10 * 60_000
 const RELISTEN_MAX_LISTEN_MS = 30_000
 const MAX_RELISTENS = 30
+const MIN_SPEECH_MS = 1_200
 
 /** A mouse press, or Enter pressed once (not held), as `before-mouse-event` and `before-input-event` give them. */
 function isGesture(input) {
@@ -120,9 +121,17 @@ function createDictationGate({ now = Date.now } = {}) {
     setListening(active) {
       listening = active === true
     },
-    /** The native voice finished (or failed) an utterance: the next hands-free listen may follow. */
-    noteSpeechEnd() {
-      if (conversationUntil) speechCredit = true
+    /** The native voice finished an utterance: the next hands-free listen may follow if enough audio played. */
+    noteSpeechEnd(playedMs = 0) {
+      if (
+        conversationUntil > 0
+        && now() <= conversationUntil
+        && typeof playedMs === 'number'
+        && Number.isFinite(playedMs)
+        && playedMs >= MIN_SPEECH_MS
+      ) {
+        speechCredit = true
+      }
     },
     /**
      * In an open conversation, window in front: a token for one `prepare` without a gesture, armed by
@@ -166,4 +175,4 @@ function createDictationGate({ now = Date.now } = {}) {
   }
 }
 
-module.exports = { createDictationGate, isGesture, GESTURE_MS, START_WINDOW_MS, MAX_LISTEN_MS, CONVERSATION_MS, RELISTEN_MAX_LISTEN_MS, MAX_RELISTENS }
+module.exports = { createDictationGate, isGesture, GESTURE_MS, START_WINDOW_MS, MAX_LISTEN_MS, CONVERSATION_MS, RELISTEN_MAX_LISTEN_MS, MAX_RELISTENS, MIN_SPEECH_MS }

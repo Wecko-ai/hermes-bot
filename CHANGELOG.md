@@ -4,6 +4,7 @@ Notable changes to HermesBot. The project follows [semantic versioning](https://
 
 ## Unreleased
 
+- Require at least 1.2s of played native speech audio (and never speech errors) before granting a hands-free voice relisten.
 - Performance and bundle optimizations: decoupled streaming updates into leaf components with `requestAnimationFrame` batching, synchronous end-of-turn flush and incremental tool-transcript parsing; added adaptive idle polling backoff and scoped draft checks; deferred replica writes until turn completion or 5 s idle; parallelized Electron startup while holding `loadURL` until server bind confirmation; split views with `React.lazy` and dynamic locale imports; and cached `gitleaks` in CI.
 - Dead-code cleanup and utility deduplication: removed unused exports, scripts and i18n keys (`knip` clean), and consolidated shared server and client helpers (`server/shared-utils.mjs`, `src/lib/http.ts`, `src/lib/discarded.ts`, `server/media-paths.mjs`).
 - Hardening from verified invariants: tightened dictation-gate state transitions, external link validation, mail draft approval and thread-header parsing, chat echo and optimistic-row deduplication, bot management guards, model-memory normalization and manual compaction persistence.

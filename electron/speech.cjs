@@ -53,8 +53,12 @@ function parseEvent(line) {
       if (!value.bands.every((band) => typeof band === 'number' && Number.isFinite(band))) return null
       return { type: 'level', id: value.id, rms: clamp01(value.rms), bands: value.bands.map(clamp01) }
     }
-    case 'end':
-      return validId(value.id) && typeof value.interrupted === 'boolean' ? { type: 'end', id: value.id, interrupted: value.interrupted } : null
+    case 'end': {
+      if (!validId(value.id) || typeof value.interrupted !== 'boolean') return null
+      if (value.playedMs === undefined) return { type: 'end', id: value.id, interrupted: value.interrupted }
+      if (typeof value.playedMs !== 'number' || !Number.isFinite(value.playedMs) || value.playedMs < 0) return null
+      return { type: 'end', id: value.id, interrupted: value.interrupted, playedMs: value.playedMs }
+    }
     case 'error': {
       if (typeof value.code !== 'string' || !ERROR_CODE.test(value.code)) return null
       if (value.id === undefined) return { type: 'error', code: value.code }
@@ -103,9 +107,9 @@ function parseVoices(line) {
  * - helperPath: the helper binary; absent → `say` answers false and `voices` answers [].
  * - onEvent(event): delivers a checked event to the page.
  */
-function createSpeech({ helperPath, onEvent, spawnImpl = spawn, exists = (file) => fs.existsSync(file) }) {
+function createSpeech({ helperPath, onEvent, spawnImpl = spawn, exists = (file) => fs.existsSync(file), now = Date.now }) {
   let child = null
-  const pending = new Set()
+  const pending = new Map()
   let idleTimer = null
   let settleTimer = null
 
@@ -159,7 +163,7 @@ function createSpeech({ helperPath, onEvent, spawnImpl = spawn, exists = (file) 
       clearTimeout(idleTimer)
       clearTimeout(settleTimer)
       idleTimer = settleTimer = null
-      const ids = [...pending]
+      const ids = [...pending.keys()]
       pending.clear()
       for (const id of ids) emit({ type: 'error', id, code: 'error_helper_exited' })
     }
@@ -173,8 +177,21 @@ function createSpeech({ helperPath, onEvent, spawnImpl = spawn, exists = (file) 
         return
       }
       // Only utterances this app accepted: anything else the helper says is dropped.
-      if (!pending.has(event.id)) return
-      if (event.type === 'end' || event.type === 'error') finish(event.id)
+      const entry = pending.get(event.id)
+      if (!entry) return
+      if (event.type === 'start') {
+        if (entry.startedAt === null) entry.startedAt = now()
+        emit(event)
+        return
+      }
+      if (event.type === 'end') {
+        finish(event.id)
+        const elapsedMs = entry.startedAt !== null ? Math.max(0, now() - entry.startedAt) : 0
+        const playedMs = event.playedMs !== undefined ? event.playedMs : elapsedMs
+        emit({ type: 'end', id: event.id, interrupted: event.interrupted, playedMs })
+        return
+      }
+      if (event.type === 'error') finish(event.id)
       emit(event)
     }))
     current.stdin.on('error', () => {})
@@ -196,7 +213,7 @@ function createSpeech({ helperPath, onEvent, spawnImpl = spawn, exists = (file) 
     } catch {
       return false
     }
-    pending.add(line.id)
+    pending.set(line.id, { startedAt: null, stoppedAt: null })
     return true
   }
 
@@ -205,12 +222,17 @@ function createSpeech({ helperPath, onEvent, spawnImpl = spawn, exists = (file) 
     if (!child) return
     try { if (child.stdin.writable) child.stdin.write('{"op":"stop"}\n') } catch { /* helper gone */ }
     if (pending.size === 0) return
+    const stoppedAt = now()
+    for (const entry of pending.values()) {
+      if (entry.stoppedAt === null) entry.stoppedAt = stoppedAt
+    }
     clearTimeout(settleTimer)
     settleTimer = setTimeout(() => {
       settleTimer = null
-      for (const id of [...pending]) {
+      for (const [id, entry] of [...pending.entries()]) {
         finish(id)
-        emit({ type: 'end', id, interrupted: true })
+        const playedMs = entry.startedAt !== null ? Math.max(0, (entry.stoppedAt ?? now()) - entry.startedAt) : 0
+        emit({ type: 'end', id, interrupted: true, playedMs })
       }
     }, STOP_SETTLE_MS)
     settleTimer.unref?.()

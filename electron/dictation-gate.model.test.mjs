@@ -11,6 +11,7 @@ const {
   CONVERSATION_MS,
   RELISTEN_MAX_LISTEN_MS,
   MAX_RELISTENS,
+  MIN_SPEECH_MS,
 } = gateModule
 const { maySay } = speechModule
 
@@ -36,7 +37,8 @@ describe('dictation-gate state machine model (invariants 1-9)', () => {
       'mayRelistenCallerListening',
       'armGesture',
       'armRelisten',
-      'noteSpeechEnd',
+      'noteSpeechEndShort',
+      'noteSpeechEndAudible',
       'takeStartFront',
       'takeStartBlurred',
       'takeStartHidden',
@@ -208,9 +210,16 @@ describe('dictation-gate state machine model (invariants 1-9)', () => {
             lastOutcome = ok
             break
           }
-          case 'noteSpeechEnd': {
+          case 'noteSpeechEndShort': {
+            gate.noteSpeechEnd(MIN_SPEECH_MS - 1)
+            gate.noteSpeechEnd(0)
             gate.noteSpeechEnd()
-            if (shadow.convUntil > 0) shadow.speechCredit = true
+            gate.noteSpeechEnd(Number.NaN)
+            break
+          }
+          case 'noteSpeechEndAudible': {
+            gate.noteSpeechEnd(MIN_SPEECH_MS)
+            if (shadow.convUntil > 0 && now <= shadow.convUntil) shadow.speechCredit = true
             break
           }
           case 'takeStartFront':
@@ -328,7 +337,9 @@ describe('dictation-gate state machine model (invariants 1-9)', () => {
         expect(relisten).not.toBeNull()
         now += elapsed
         expect(gate.armStart(relisten)).toBe(elapsed <= CONVERSATION_MS)
-        gate.noteSpeechEnd()
+        gate.noteSpeechEnd(MIN_SPEECH_MS - 1)
+        expect(gate.mayRelisten(inFront)).toBeNull()
+        gate.noteSpeechEnd(MIN_SPEECH_MS)
         expect(gate.mayRelisten(inFront) !== null).toBe(elapsed <= CONVERSATION_MS)
       }
     }
@@ -346,8 +357,8 @@ describe('dictation-gate state machine model (invariants 1-9)', () => {
       expect(gate.takeStart(inFront)).toBe(true)
       expect(gate.maxListenMs()).toBe(RELISTEN_MAX_LISTEN_MS)
       gate.setListening(true)
-      // While listening, relisten is refused even if speech ended
-      gate.noteSpeechEnd()
+      // While listening, relisten is refused even if audible speech ended
+      gate.noteSpeechEnd(MIN_SPEECH_MS)
       expect(gate.mayRelisten(inFront)).toBeNull()
       gate.setListening(false)
     }
@@ -389,7 +400,9 @@ describe('dictation-gate state machine model (invariants 1-9)', () => {
     expect(maySay({ microphoneOpen, dictationActive })).toBe(true)
     voiceSpeaking = true
     voiceSpeaking = false
-    gate.noteSpeechEnd()
+    gate.noteSpeechEnd(MIN_SPEECH_MS - 1)
+    expect(gate.mayRelisten(inFront)).toBeNull()
+    gate.noteSpeechEnd(MIN_SPEECH_MS)
     expect(gate.mayRelisten(inFront)).not.toBeNull()
   })
 
@@ -402,5 +415,7 @@ describe('dictation-gate state machine model (invariants 1-9)', () => {
     expect(mainSource).toMatch(/did-start-navigation[\s\S]*?dictationGate\?\.disarm\(\)/)
     expect(mainSource).toMatch(/action === 'close'[\s\S]*?gate\.closeConversation\(\)/)
     expect(mainSource).toMatch(/onMicrophone:\s*\(open\)\s*=>\s*\{[\s\S]*?dictationGate\?\.setListening\?\.\(open\)/)
+    expect(mainSource).toMatch(/if\s*\(event\.type === 'end'\)\s*dictationGate\?\.noteSpeechEnd\(event\.playedMs\)/)
+    expect(mainSource).not.toMatch(/event\.type === 'error'[\s\S]{0,80}noteSpeechEnd/)
   })
 })

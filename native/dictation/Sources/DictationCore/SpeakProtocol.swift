@@ -18,7 +18,7 @@ public enum SpeakEvent: Equatable, Sendable {
     case ready
     case start(id: Int)
     case level(id: Int, rms: Double, bands: [Double])
-    case end(id: Int, interrupted: Bool)
+    case end(id: Int, interrupted: Bool, playedMs: Int)
     case error(id: Int?, code: String)
 
     public var line: String {
@@ -29,8 +29,8 @@ public enum SpeakEvent: Equatable, Sendable {
             return "{\"type\":\"start\",\"id\":\(id)}"
         case .level(let id, let rms, let bands):
             return "{\"type\":\"level\",\"id\":\(id),\"rms\":\(SpeakJSON.number(rms)),\"bands\":[\(bands.map(SpeakJSON.number).joined(separator: ","))]}"
-        case .end(let id, let interrupted):
-            return "{\"type\":\"end\",\"id\":\(id),\"interrupted\":\(interrupted)}"
+        case .end(let id, let interrupted, let playedMs):
+            return "{\"type\":\"end\",\"id\":\(id),\"interrupted\":\(interrupted),\"playedMs\":\(max(0, playedMs))}"
         case .error(let id, let code):
             let safe = SpeakJSON.isErrorCode(code) ? code : "error_unknown"
             let idPart = id.map { ",\"id\":\($0)" } ?? ""
@@ -65,6 +65,33 @@ public enum SpeakJSON {
     public static func isErrorCode(_ code: String) -> Bool {
         guard code.hasPrefix("error_"), code.count > 6 else { return false }
         return code.unicodeScalars.allSatisfy { ($0.value >= 97 && $0.value <= 122) || $0 == "_" }
+    }
+}
+
+/// Computes audible utterance duration in milliseconds from rendered audio frames or fallback clock.
+public enum SpeakDuration {
+    public static func bufferMs(samples: Int, sampleRate: Double) -> Int {
+        guard samples > 0, sampleRate.isFinite, sampleRate > 0 else { return 0 }
+        return max(0, Int((Double(samples) * 1000.0 / sampleRate).rounded()))
+    }
+
+    public static func playedMs(
+        samples: Int,
+        sampleRate: Double,
+        startedAtNs: UInt64?,
+        endedAtNs: UInt64,
+        interrupted: Bool,
+        isFallback: Bool
+    ) -> Int {
+        if isFallback {
+            guard let startedAtNs, endedAtNs >= startedAtNs else { return 0 }
+            return Int((endedAtNs - startedAtNs) / 1_000_000)
+        }
+        let audioMs = bufferMs(samples: samples, sampleRate: sampleRate)
+        guard interrupted else { return audioMs }
+        guard let startedAtNs, endedAtNs >= startedAtNs else { return 0 }
+        let elapsedMs = Int((endedAtNs - startedAtNs) / 1_000_000)
+        return min(audioMs, elapsedMs)
     }
 }
 

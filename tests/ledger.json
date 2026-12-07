@@ -787,11 +787,11 @@
     {
       "id": "A2",
       "category": "counterexample",
-      "statement": "Any spoken reply, even one chosen by the page, earns the next hands-free listen; tightening awaits a maintainer decision.",
+      "statement": "Any spoken reply, even one chosen by the page, earns the next hands-free listen; hardened to require >= 1200 ms of played audio on end (never on error).",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "",
+      "testFile": "electron/dictation-gate.model.test.mjs",
       "kind": "model",
-      "status": "accepted-design"
+      "status": "covered"
     },
     {
       "id": "A3",

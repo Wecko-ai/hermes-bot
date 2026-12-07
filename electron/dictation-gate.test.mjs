@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import gateModule from './dictation-gate.cjs'
 
-const { createDictationGate, isGesture, GESTURE_MS, START_WINDOW_MS, MAX_LISTEN_MS, CONVERSATION_MS, RELISTEN_MAX_LISTEN_MS, MAX_RELISTENS } = gateModule
+const { createDictationGate, isGesture, GESTURE_MS, START_WINDOW_MS, MAX_LISTEN_MS, CONVERSATION_MS, RELISTEN_MAX_LISTEN_MS, MAX_RELISTENS, MIN_SPEECH_MS } = gateModule
 
 function clock(start = 1_000_000) {
   let time = start
@@ -177,7 +177,7 @@ describe('hands-free conversation (voice mode)', () => {
       expect(gate.takeStart(inFront)).toBe(true)
       expect(gate.maxListenMs()).toBe(RELISTEN_MAX_LISTEN_MS)
       expect(gate.takeStart(inFront)).toBe(false)
-      gate.noteSpeechEnd()
+      gate.noteSpeechEnd(MIN_SPEECH_MS)
     }
     expect(gate.mayRelisten({ focused: false, visible: true })).toBeNull()
     expect(gate.mayRelisten({ focused: true, visible: false })).toBeNull()
@@ -194,7 +194,7 @@ describe('hands-free conversation (voice mode)', () => {
     gate.openConversation()
     for (let round = 0; round < MAX_RELISTENS; round += 1) {
       expect(gate.mayRelisten(inFront)).not.toBeNull()
-      gate.noteSpeechEnd()
+      gate.noteSpeechEnd(MIN_SPEECH_MS)
     }
     expect(gate.mayRelisten(inFront)).toBeNull()
     // A new click opens a fresh one.
@@ -205,7 +205,7 @@ describe('hands-free conversation (voice mode)', () => {
 
   it('a spoken reply outside a conversation gives nothing', () => {
     const gate = createDictationGate({ now: clock().now })
-    gate.noteSpeechEnd()
+    gate.noteSpeechEnd(MIN_SPEECH_MS)
     expect(gate.mayRelisten(inFront)).toBeNull()
   })
 
@@ -290,5 +290,34 @@ describe('hands-free conversation (voice mode)', () => {
     expect(gate.mayRelisten(inFront)).toBeNull()
     gate.setListening(false)
     expect(gate.mayRelisten(inFront)).not.toBeNull()
+  })
+
+  it('A2: requires MIN_SPEECH_MS (1200 ms) of played audio inside an open conversation to earn a relisten', () => {
+    expect(MIN_SPEECH_MS).toBe(1_200)
+    const time = clock()
+    const gate = createDictationGate({ now: time.now })
+    gate.noteInput(click)
+    gate.openConversation()
+    // Consume the initial gesture credit.
+    expect(gate.mayRelisten(inFront)).not.toBeNull()
+
+    // Missing, short, non-finite, or non-number durations never grant speechCredit.
+    gate.noteSpeechEnd()
+    expect(gate.mayRelisten(inFront)).toBeNull()
+    for (const bad of [0, 100, MIN_SPEECH_MS - 1, -1, Number.NaN, Number.POSITIVE_INFINITY, '1200', null]) {
+      gate.noteSpeechEnd(bad)
+      expect(gate.mayRelisten(inFront), String(bad)).toBeNull()
+    }
+
+    // Exact threshold inside an open conversation grants exactly 1 relisten.
+    gate.noteSpeechEnd(MIN_SPEECH_MS)
+    const token = gate.mayRelisten(inFront)
+    expect(token).not.toBeNull()
+    expect(gate.mayRelisten(inFront)).toBeNull()
+
+    // Expired conversation never grants speechCredit even for a long utterance.
+    time.advance(CONVERSATION_MS + 1)
+    gate.noteSpeechEnd(5_000)
+    expect(gate.mayRelisten(inFront)).toBeNull()
   })
 })

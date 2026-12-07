@@ -24,7 +24,7 @@
 //     Utterances play in arrival order. stdout, one JSON per line:
 //       {"type":"start","id":1}                        its audio really starts
 //       {"type":"level","id":1,"rms":0.42,"bands":[12 numbers]}   about 30 per second, all 0...1
-//       {"type":"end","id":1,"interrupted":false}      after its last sample was played (or at once on stop)
+//       {"type":"end","id":1,"interrupted":false,"playedMs":1420}   after its last sample was played (or at once on stop)
 //       {"type":"error","id":1,"code":"error_…"}      bad_input, text_too_long, voice_unavailable, audio; no id if unreadable
 //     A bad line never ends the process. End of stdin: what is queued is spoken, then exit 0. SIGTERM: stop, exit 0.
 //     --no-play makes no sound (tests): the same events, as fast as the levels are computed.

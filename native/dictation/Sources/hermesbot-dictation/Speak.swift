@@ -165,6 +165,8 @@ final class Speaker {
         // both
         let converter = StreamConverter()
         let meter = LevelMeter(sampleRate: speakFormat.sampleRate)
+        var scheduledSamples = 0
+        var startedAtNs: UInt64?
 
         init(id: Int, kind: Kind) {
             self.id = id
@@ -172,6 +174,17 @@ final class Speaker {
         }
 
         var isPCM: Bool { if case .pcm = kind { return true } else { return false } }
+
+        func playedMs(interrupted: Bool, nowNs: UInt64) -> Int {
+            SpeakDuration.playedMs(
+                samples: scheduledSamples,
+                sampleRate: speakFormat.sampleRate,
+                startedAtNs: startedAtNs,
+                endedAtNs: nowNs,
+                interrupted: interrupted,
+                isFallback: isFallback
+            )
+        }
     }
 
     let noPlay: Bool
@@ -295,6 +308,7 @@ final class Speaker {
     func refreshPlaying() {
         guard let head = jobs.first, head.hasAudio, !head.startEmitted, !head.isFallback else { return }
         head.startEmitted = true
+        head.startedAtNs = DispatchTime.now().uptimeNanoseconds
         playingID = head.id
         liveMeter.reset()
         emit(.start(id: head.id))
@@ -303,12 +317,13 @@ final class Speaker {
     func finish(_ job: Job, interrupted: Bool = false) {
         guard !job.cancelled else { return }
         job.cancelled = true
+        let playedMs = job.playedMs(interrupted: interrupted, nowNs: DispatchTime.now().uptimeNanoseconds)
         job.synthesizer?.stopSpeaking(at: .immediate)
         job.fallbackSynthesizer?.stopSpeaking(at: .immediate)
         if synthesizing === job { synthesizing = nil }
         jobs.removeAll { $0 === job }
         if playingID == job.id { playingID = nil }
-        emit(.end(id: job.id, interrupted: interrupted))
+        emit(.end(id: job.id, interrupted: interrupted, playedMs: playedMs))
         if job.isFallback { updatePulseTimer() }
         pump()
         exitIfIdle()
@@ -332,6 +347,7 @@ final class Speaker {
 
     func stopAll() {
         let head = jobs.first
+        let headPlayedMs = head?.playedMs(interrupted: true, nowNs: DispatchTime.now().uptimeNanoseconds) ?? 0
         for job in jobs {
             job.cancelled = true
             job.synthesizer?.stopSpeaking(at: .immediate)
@@ -344,7 +360,7 @@ final class Speaker {
         player?.stop()
         liveMeter.reset()
         updatePulseTimer()
-        if let head { emit(.end(id: head.id, interrupted: true)) }
+        if let head { emit(.end(id: head.id, interrupted: true, playedMs: headPlayedMs)) }
         exitIfIdle()
     }
 
@@ -405,7 +421,11 @@ final class Speaker {
         if synthesizing === job { synthesizing = nil }
         if noPlay {
             for frame in job.meter.flush() { emitLevel(job.id, frame) }
-            if !job.startEmitted { job.startEmitted = true; emit(.start(id: job.id)) }
+            if !job.startEmitted {
+                job.startEmitted = true
+                job.startedAtNs = DispatchTime.now().uptimeNanoseconds
+                emit(.start(id: job.id))
+            }
             finish(job)
             return
         }
@@ -425,8 +445,13 @@ final class Speaker {
     func deliver(_ job: Job, _ samples: [Float]) {
         guard !samples.isEmpty else { return }
         log("audio id=\(job.id) samples=\(samples.count)")
+        job.scheduledSamples += samples.count
         if noPlay {
-            if !job.startEmitted { job.startEmitted = true; emit(.start(id: job.id)) }
+            if !job.startEmitted {
+                job.startEmitted = true
+                job.startedAtNs = DispatchTime.now().uptimeNanoseconds
+                emit(.start(id: job.id))
+            }
             for frame in job.meter.feed(samples) { emitLevel(job.id, frame) }
             return
         }
@@ -500,6 +525,7 @@ final class Speaker {
         if noPlay {
             // No audio device in this mode: one decaying pulse stands for the utterance.
             job.startEmitted = true
+            job.startedAtNs = DispatchTime.now().uptimeNanoseconds
             emit(.start(id: job.id))
             var value = 0.6
             for tick in 0..<6 {
@@ -535,6 +561,7 @@ final class Speaker {
     func fallbackStarted(_ job: Job) {
         guard !job.cancelled, !job.startEmitted else { return }
         job.startEmitted = true
+        job.startedAtNs = DispatchTime.now().uptimeNanoseconds
         playingID = job.id
         pulse = 0.6
         emit(.start(id: job.id))

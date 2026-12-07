@@ -54,5 +54,5 @@ type HermesBotSpeechEvent =
   | { type: 'start'; id: number }
   /** About 30 per second while audio plays: overall level and 12 frequency bands, all 0..1. */
   | { type: 'level'; id: number; rms: number; bands: number[] }
-  | { type: 'end'; id: number; interrupted: boolean }
+  | { type: 'end'; id: number; interrupted: boolean; playedMs?: number }
   | { type: 'error'; id?: number; code: string }

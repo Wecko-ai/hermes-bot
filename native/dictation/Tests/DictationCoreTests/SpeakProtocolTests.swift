@@ -84,7 +84,8 @@ final class SpeakProtocolTests: XCTestCase {
         XCTAssertEqual(SpeakEvent.start(id: 3).line, #"{"type":"start","id":3}"#)
         XCTAssertEqual(SpeakEvent.level(id: 3, rms: 0.4237, bands: [0, 1, 0.5, 0.1234]).line,
                        #"{"type":"level","id":3,"rms":0.424,"bands":[0,1,0.5,0.123]}"#)
-        XCTAssertEqual(SpeakEvent.end(id: 3, interrupted: true).line, #"{"type":"end","id":3,"interrupted":true}"#)
+        XCTAssertEqual(SpeakEvent.end(id: 3, interrupted: true, playedMs: 420).line, #"{"type":"end","id":3,"interrupted":true,"playedMs":420}"#)
+        XCTAssertEqual(SpeakEvent.end(id: 3, interrupted: false, playedMs: -5).line, #"{"type":"end","id":3,"interrupted":false,"playedMs":0}"#)
         XCTAssertEqual(SpeakEvent.error(id: 3, code: "error_audio").line, #"{"type":"error","id":3,"code":"error_audio"}"#)
         XCTAssertEqual(SpeakEvent.error(id: nil, code: "error_bad_input").line, #"{"type":"error","code":"error_bad_input"}"#)
         XCTAssertEqual(SpeakEvent.error(id: nil, code: "Bad Code").line, #"{"type":"error","code":"error_unknown"}"#)
@@ -92,5 +93,39 @@ final class SpeakProtocolTests: XCTestCase {
 
     func testQuoteEscapes() {
         XCTAssertEqual(SpeakJSON.quote("a\"b\\c\nd\u{01}é"), "\"a\\\"b\\\\c\\nd\\u0001é\"")
+    }
+
+    func testPlayedDurationAccountsForAudioAndInterruptions() {
+        // Short utterance (e.g. "." -> ~200 ms at 24 kHz) vs longer utterance (~1500 ms).
+        let shortMs = SpeakDuration.bufferMs(samples: 4_800, sampleRate: 24_000)
+        let longMs = SpeakDuration.bufferMs(samples: 36_000, sampleRate: 24_000)
+        XCTAssertEqual(shortMs, 200)
+        XCTAssertEqual(longMs, 1_500)
+        XCTAssertEqual(SpeakDuration.bufferMs(samples: 0, sampleRate: 24_000), 0)
+
+        // Completed buffered playback reports full synthesized audio duration even under --no-play.
+        XCTAssertEqual(
+            SpeakDuration.playedMs(samples: 36_000, sampleRate: 24_000, startedAtNs: 1_000_000_000, endedAtNs: 1_001_000_000, interrupted: false, isFallback: false),
+            1_500
+        )
+        // Interrupted playback caps to elapsed wall-clock time since playback started.
+        XCTAssertEqual(
+            SpeakDuration.playedMs(samples: 36_000, sampleRate: 24_000, startedAtNs: 1_000_000_000, endedAtNs: 1_350_000_000, interrupted: true, isFallback: false),
+            350
+        )
+        // Interrupted before playback started reports 0.
+        XCTAssertEqual(
+            SpeakDuration.playedMs(samples: 36_000, sampleRate: 24_000, startedAtNs: nil, endedAtNs: 2_000_000_000, interrupted: true, isFallback: false),
+            0
+        )
+        // Fallback speech uses monotonic clock between start and completion.
+        XCTAssertEqual(
+            SpeakDuration.playedMs(samples: 0, sampleRate: 24_000, startedAtNs: 5_000_000_000, endedAtNs: 6_450_000_000, interrupted: false, isFallback: true),
+            1_450
+        )
+        XCTAssertEqual(
+            SpeakDuration.playedMs(samples: 0, sampleRate: 24_000, startedAtNs: nil, endedAtNs: 6_450_000_000, interrupted: false, isFallback: true),
+            0
+        )
     }
 }

@@ -23,7 +23,7 @@ function fakeChild() {
   return child
 }
 
-function engine({ helperPresent = true } = {}) {
+function engine({ helperPresent = true, now } = {}) {
   const children = []
   const calls = []
   const events = []
@@ -31,6 +31,7 @@ function engine({ helperPresent = true } = {}) {
     helperPath: '/helper',
     onEvent: (event) => events.push(event),
     exists: () => helperPresent,
+    ...(now ? { now } : {}),
     spawnImpl: (path, args, options) => {
       calls.push({ path, args, options })
       const child = fakeChild()
@@ -52,6 +53,8 @@ describe('parseEvent whitelist', () => {
     expect(parseEvent('{"type":"start","id":3}')).toEqual({ type: 'start', id: 3 })
     expect(parseEvent('{"type":"level","id":3,"rms":1.7,"bands":[-1,0.5,2]}')).toEqual({ type: 'level', id: 3, rms: 1, bands: [0, 0.5, 1] })
     expect(parseEvent('{"type":"end","id":3,"interrupted":true}')).toEqual({ type: 'end', id: 3, interrupted: true })
+    expect(parseEvent('{"type":"end","id":3,"interrupted":false,"playedMs":1500}')).toEqual({ type: 'end', id: 3, interrupted: false, playedMs: 1500 })
+    expect(parseEvent('{"type":"end","id":3,"interrupted":false,"playedMs":0}')).toEqual({ type: 'end', id: 3, interrupted: false, playedMs: 0 })
     expect(parseEvent('{"type":"error","code":"error_synth"}')).toEqual({ type: 'error', code: 'error_synth' })
     expect(parseEvent('{"type":"error","id":2,"code":"error_synth"}')).toEqual({ type: 'error', id: 2, code: 'error_synth' })
   })
@@ -64,6 +67,7 @@ describe('parseEvent whitelist', () => {
       `{"type":"level","id":1,"rms":0.1,"bands":[${Array(17).fill(0).join(',')}]}`,
       '{"type":"level","id":1,"rms":0.1,"bands":[null]}',
       '{"type":"end","id":1}', '{"type":"end","id":1,"interrupted":"yes"}',
+      '{"type":"end","id":1,"interrupted":false,"playedMs":-1}', '{"type":"end","id":1,"interrupted":false,"playedMs":"100"}', '{"type":"end","id":1,"interrupted":false,"playedMs":null}',
       '{"type":"error","code":"boom"}', '{"type":"error","code":"error_Bad"}', '{"type":"error","id":-1,"code":"error_x"}',
     ]) expect(parseEvent(line), line).toBeNull()
   })
@@ -138,8 +142,49 @@ describe('say, events, isSpeaking', () => {
     expect(children[0].stdin.written.at(-1)).toBe('{"op":"stop"}\n')
     children[0].say({ type: 'end', id: 1, interrupted: true })
     vi.advanceTimersByTime(1_000)
-    expect(events).toEqual([{ type: 'end', id: 1, interrupted: true }, { type: 'end', id: 2, interrupted: true }])
+    expect(events).toEqual([
+      { type: 'end', id: 1, interrupted: true, playedMs: 0 },
+      { type: 'end', id: 2, interrupted: true, playedMs: 0 },
+    ])
     expect(speech.isSpeaking()).toBe(false)
+  })
+
+  it('tracks playedMs from helper or falls back to elapsed time since start', () => {
+    let time = 10_000
+    const { speech, children, events } = engine({ now: () => time })
+
+    // Helper-reported playedMs is forwarded as-is.
+    speech.say(utterance({ id: 1 }))
+    children[0].say({ type: 'start', id: 1 })
+    time += 200
+    children[0].say({ type: 'end', id: 1, interrupted: false, playedMs: 1_500 })
+
+    // When helper omits playedMs, falls back to elapsed time since start.
+    speech.say(utterance({ id: 2 }))
+    time += 500
+    children[0].say({ type: 'start', id: 2 })
+    time += 1_350
+    children[0].say({ type: 'end', id: 2, interrupted: false })
+
+    // When helper omits playedMs and never sent start, playedMs is 0.
+    speech.say(utterance({ id: 3 }))
+    time += 2_000
+    children[0].say({ type: 'end', id: 3, interrupted: false })
+
+    // Stop settle bounds elapsed time to when stop() was called, not STOP_SETTLE_MS later.
+    speech.say(utterance({ id: 4 }))
+    children[0].say({ type: 'start', id: 4 })
+    time += 250
+    speech.stop()
+    time += 1_000
+    vi.advanceTimersByTime(1_000)
+
+    expect(events.filter((e) => e.type === 'end')).toEqual([
+      { type: 'end', id: 1, interrupted: false, playedMs: 1_500 },
+      { type: 'end', id: 2, interrupted: false, playedMs: 1_350 },
+      { type: 'end', id: 3, interrupted: false, playedMs: 0 },
+      { type: 'end', id: 4, interrupted: true, playedMs: 250 },
+    ])
   })
 
   it('stop with no helper does nothing', () => {

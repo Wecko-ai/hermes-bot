@@ -231,8 +231,8 @@ let microphoneOpen = false
 const speech = createSpeech({
   helperPath: DICTATION_HELPER,
   onEvent: (event) => {
-    // A reply spoken to its end (or failed) lets the hands-free conversation listen once more.
-    if (event.type === 'end' || (event.type === 'error' && event.id !== undefined)) dictationGate?.noteSpeechEnd()
+    // A reply spoken long enough lets the hands-free conversation listen once more; errors never do.
+    if (event.type === 'end') dictationGate?.noteSpeechEnd(event.playedMs)
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hermes-bot:speech-event', event)
   },
 })
