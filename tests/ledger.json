@@ -1,0 +1,915 @@
+{
+  "$comment": "Test ledger: every fixed bug, invariant and known counterexample, with the test that guards it. Checked by tests/ledger.test.mjs.",
+  "entries": [
+    {
+      "id": "inv-01",
+      "category": "invariant",
+      "statement": "One gesture authorizes exactly one dictation prepare.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-02",
+      "category": "invariant",
+      "statement": "A gesture is a mouse press or a non-repeated Enter, never ordinary typing.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-03",
+      "category": "invariant",
+      "statement": "A gesture expires after 2 seconds.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-04",
+      "category": "invariant",
+      "statement": "A start needs an armed prepare within 10 seconds, with the window focused and visible, and is used once.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-05",
+      "category": "invariant",
+      "statement": "A listen lasts at most 2 minutes, 30 seconds in hands-free mode.",
+      "sourceFile": "electron/dictation.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-06",
+      "category": "invariant",
+      "statement": "A hands-free conversation lasts at most 10 minutes and 30 listens, one listen at a time.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-07",
+      "category": "invariant",
+      "statement": "In hands-free mode, a spoken reply must end between two listens.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-08",
+      "category": "invariant",
+      "statement": "Blur, hide, minimize and navigation end every armed state.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-09",
+      "category": "invariant",
+      "statement": "The microphone and the voice never run at the same time.",
+      "sourceFile": "electron/speech.cjs",
+      "testFile": "electron/speech.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-10",
+      "category": "invariant",
+      "statement": "The renderer gets only notifications, clipboard write and fullscreen, for the app origin in the main frame.",
+      "commit": "dc7c53b",
+      "sourceFile": "electron/permissions.cjs",
+      "testFile": "electron/permissions.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-11",
+      "category": "invariant",
+      "statement": "Only http, https and mailto URLs leave the app.",
+      "commit": "dc7c53b",
+      "sourceFile": "electron/links.cjs",
+      "testFile": "electron/links.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-12",
+      "category": "invariant",
+      "statement": "The main frame stays on the app origin.",
+      "commit": "dc7c53b",
+      "sourceFile": "electron/navigation.cjs",
+      "testFile": "electron/navigation.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-13",
+      "category": "invariant",
+      "statement": "Electron fuses are off in packaged builds.",
+      "sourceFile": "electron/fuses.cjs",
+      "testFile": "electron/fuses.test.mjs",
+      "kind": "structural",
+      "status": "covered"
+    },
+    {
+      "id": "inv-14",
+      "category": "invariant",
+      "statement": "IPC handlers accept calls only from the main window, top frame, app origin (fromWindow).",
+      "sourceFile": "electron/main.cjs",
+      "testFile": "electron/main.contract.test.mjs",
+      "kind": "structural",
+      "status": "covered"
+    },
+    {
+      "id": "inv-15",
+      "category": "invariant",
+      "statement": "The gateway session token never leaves the local gateway module.",
+      "commit": "a46280b",
+      "sourceFile": "server/local-gateway.mjs",
+      "testFile": "server/local-gateway.test.mjs",
+      "kind": "structural",
+      "status": "covered"
+    },
+    {
+      "id": "inv-16",
+      "category": "invariant",
+      "statement": "The session token is only sent over a verified connection to the gateway.",
+      "commit": "6829455",
+      "sourceFile": "server/local-gateway.mjs",
+      "testFile": "server/local-gateway.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-17",
+      "category": "invariant",
+      "statement": "The session token is only attached for a session opened with the server's local key.",
+      "commit": "a46280b",
+      "sourceFile": "server/index.mjs",
+      "testFile": "server/local-gateway.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-18",
+      "category": "invariant",
+      "statement": "Persisted sessions restore unchanged while live; expired or invalid records never come back.",
+      "sourceFile": "server/sessions.mjs",
+      "testFile": "server/sessions.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-19",
+      "category": "invariant",
+      "statement": "A WebSocket upgrade keeps the same session before and after each await.",
+      "sourceFile": "server/gateway-upgrade.mjs",
+      "testFile": "server/gateway-upgrade.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "inv-20",
+      "category": "invariant",
+      "statement": "/api/media serves allowed extensions only, with the type from the extension, never SVG.",
+      "commit": "aeb3d64",
+      "sourceFile": "server/media-paths.mjs",
+      "testFile": "server/media-paths.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-21",
+      "category": "invariant",
+      "statement": "/api/document serves fixed extensions on safe absolute paths only.",
+      "commit": "e4697d4",
+      "sourceFile": "server/media-paths.mjs",
+      "testFile": "server/media-paths.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-22",
+      "category": "invariant",
+      "statement": "Relayed bodies respect their size caps and an unknown /api/* path is a 404.",
+      "commit": "610ba09",
+      "sourceFile": "server/http-limits.mjs",
+      "testFile": "server/http-limits.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-23",
+      "category": "invariant",
+      "statement": "An optimistic row is dropped once persisted, at most one per persisted row.",
+      "commit": "4b65840",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "src/store/chat.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-24",
+      "category": "invariant",
+      "statement": "A server re-read keeps the live tail, and the cached body wins on a shared id.",
+      "commit": "adcbea8",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "src/store/chat.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-25",
+      "category": "invariant",
+      "statement": "Saving settings applies only this window's changes to the hidden model list.",
+      "commit": "d469bc2",
+      "sourceFile": "src/lib/shared-settings.ts",
+      "testFile": "src/lib/shared-settings.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-26",
+      "category": "invariant",
+      "statement": "A model seen in the last 7 days stays offered.",
+      "commit": "8f9bef7",
+      "sourceFile": "src/lib/model-memory.ts",
+      "testFile": "src/lib/model-memory.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-27",
+      "category": "invariant",
+      "statement": "Silence markers are never shown in a conversation.",
+      "commit": "5bb82b8",
+      "sourceFile": "src/lib/hermes.ts",
+      "testFile": "src/lib/hermes.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-28",
+      "category": "invariant",
+      "statement": "An end-of-turn notification is only sent for a turn the user started.",
+      "commit": "5bb82b8",
+      "sourceFile": "src/lib/notifications.ts",
+      "testFile": "src/lib/notifications.prop.test.ts",
+      "kind": "model",
+      "status": "covered"
+    },
+    {
+      "id": "inv-29",
+      "category": "invariant",
+      "statement": "Gateway messages go to Activity, and per-turn notes are stripped from bubbles.",
+      "sourceFile": "src/lib/hermes.ts",
+      "testFile": "src/lib/hermes.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-30",
+      "category": "invariant",
+      "statement": "Unknown gateway requests get no answer from the app (one source of truth for answered request types).",
+      "sourceFile": "src/lib/hermes.ts",
+      "testFile": "",
+      "kind": "proof",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "inv-31",
+      "category": "invariant",
+      "statement": "Removing a bot is reversible: restore gives back the saved card.",
+      "sourceFile": "src/lib/bot-manage.ts",
+      "testFile": "src/lib/bot-manage.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-32",
+      "category": "invariant",
+      "statement": "The planned compaction write never carries a null threshold.",
+      "commit": "01907cf",
+      "sourceFile": "server/compaction.mjs",
+      "testFile": "server/compaction.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-33",
+      "category": "invariant",
+      "statement": "The Approved-Digest covers every displayed mail field and matches the Python helper.",
+      "commit": "a13fb4b",
+      "sourceFile": "src/lib/mail.ts",
+      "testFile": "src/lib/mail.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-34",
+      "category": "invariant",
+      "statement": "Approved mail headers stay on one line and the body fence is longer than any backtick run.",
+      "commit": "dc7c53b",
+      "sourceFile": "src/lib/mail.ts",
+      "testFile": "src/lib/mail.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-35",
+      "category": "invariant",
+      "statement": "Nothing inside a fenced code block becomes a question form.",
+      "commit": "183d534",
+      "sourceFile": "src/lib/questions.ts",
+      "testFile": "src/lib/questions.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-36",
+      "category": "invariant",
+      "statement": "Coding agent processes are shown without their command line or secrets.",
+      "commit": "959db54",
+      "sourceFile": "src/lib/agent-process.ts",
+      "testFile": "src/lib/agent-process.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "inv-37",
+      "category": "invariant",
+      "statement": "The splash gate drops dead jobs before picking the next one.",
+      "commit": "5c96fc0",
+      "sourceFile": "server/splash-gate.mjs",
+      "testFile": "server/splash-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-4b65840",
+      "category": "bug",
+      "statement": "Bot Chat showed a question and its answer twice: optimistic rows stayed after the gateway transcript held them.",
+      "commit": "4b65840",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "src/store/chat.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-adcbea8",
+      "category": "bug",
+      "statement": "Opening a chat froze: merging the cache was quadratic.",
+      "commit": "adcbea8",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "src/store/chat.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-8903958",
+      "category": "bug",
+      "statement": "Opening a chat waited on routines while the gateway HTTP side could hang.",
+      "commit": "8903958",
+      "sourceFile": "src/App.tsx",
+      "testFile": "",
+      "kind": "e2e",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "bug-a75cbbc",
+      "category": "bug",
+      "statement": "Auto-router: a failed model switch or budget veto dropped the send instead of falling back.",
+      "commit": "a75cbbc",
+      "sourceFile": "server/auto-router/decide.mjs",
+      "testFile": "server/auto-router/decide.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-38757c7",
+      "category": "bug",
+      "statement": "Auto-router: a provider stayed exhausted after a successful use.",
+      "commit": "38757c7",
+      "sourceFile": "server/auto-router/provider-quota.mjs",
+      "testFile": "server/auto-router/provider-quota.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-db68d26",
+      "category": "bug",
+      "statement": "Auto-router: transient provider errors and weekly 429 limits were not handled.",
+      "commit": "db68d26",
+      "sourceFile": "server/auto-router/provider-quota.mjs",
+      "testFile": "server/auto-router/provider-quota.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-56c6122",
+      "category": "bug",
+      "statement": "Auto picker stuck on the routed model after fallbacks.",
+      "commit": "56c6122",
+      "sourceFile": "src/lib/auto-router.ts",
+      "testFile": "src/lib/auto-router.test.ts",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-e12363e",
+      "category": "bug",
+      "statement": "A send was dropped when Auto had no catalog yet.",
+      "commit": "e12363e",
+      "sourceFile": "server/auto-router/decide.mjs",
+      "testFile": "server/auto-router/decide.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-137bd65",
+      "category": "bug",
+      "statement": "A model refused for quota could still be chosen; switching did not probe first.",
+      "commit": "137bd65",
+      "sourceFile": "server/model-probe.mjs",
+      "testFile": "server/model-probe.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-d469bc2",
+      "category": "bug",
+      "statement": "Saving model settings lost changes made in another window.",
+      "commit": "d469bc2",
+      "sourceFile": "src/lib/shared-settings.ts",
+      "testFile": "src/lib/shared-settings.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-8f9bef7",
+      "category": "bug",
+      "statement": "Model cache dropped recently seen models.",
+      "commit": "8f9bef7",
+      "sourceFile": "src/lib/model-memory.ts",
+      "testFile": "src/lib/model-memory.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-6f3e1ff",
+      "category": "bug",
+      "statement": "Picker did not always offer local models first.",
+      "commit": "6f3e1ff",
+      "sourceFile": "src/components/ModelPicker.tsx",
+      "testFile": "src/components/ModelPicker.group.test.ts",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-b6f0853",
+      "category": "bug",
+      "statement": "Dictation could arm without a real gesture in the focused window.",
+      "commit": "b6f0853",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-c815187",
+      "category": "bug",
+      "statement": "Typing could count as a dictation gesture.",
+      "commit": "c815187",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-2765ce2",
+      "category": "bug",
+      "statement": "Hands-free limits were held by the page instead of the main process.",
+      "commit": "2765ce2",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "electron/dictation-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-de3eef5",
+      "category": "bug",
+      "statement": "Voice mode cut the user off mid-sentence.",
+      "commit": "de3eef5",
+      "sourceFile": "src/lib/voice-session.ts",
+      "testFile": "src/lib/voice-session.test.ts",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-70060b2",
+      "category": "bug",
+      "statement": "The microphone indicator did not follow the native helper's lifecycle.",
+      "commit": "70060b2",
+      "sourceFile": "electron/dictation.cjs",
+      "testFile": "electron/dictation.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-caf46e9",
+      "category": "bug",
+      "statement": "Dictation lost the sentence said before a pause when the recognizer restarted.",
+      "commit": "caf46e9",
+      "sourceFile": "native/dictation/Sources/DictationCore/TranscriptMerger.swift",
+      "testFile": "native/dictation/Tests/DictationCoreTests/TranscriptMergerPropertyTests.swift",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-dc7c53b",
+      "category": "bug",
+      "statement": "Audit fixes across shell, server, protocol and interface (links, navigation, permissions, mail, questions).",
+      "commit": "dc7c53b",
+      "sourceFile": "electron/links.cjs",
+      "testFile": "electron/links.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-610ba09",
+      "category": "bug",
+      "statement": "Guard against shell escapes and odd flags; server relay limits.",
+      "commit": "610ba09",
+      "sourceFile": "server/http-limits.mjs",
+      "testFile": "server/http-limits.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-a46280b",
+      "category": "bug",
+      "statement": "The gateway token could ride an unchecked connection.",
+      "commit": "a46280b",
+      "sourceFile": "server/local-gateway.mjs",
+      "testFile": "server/local-gateway.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-6829455",
+      "category": "bug",
+      "statement": "The gateway WebSocket opened on an unchecked connection.",
+      "commit": "6829455",
+      "sourceFile": "server/local-gateway.mjs",
+      "testFile": "server/local-gateway.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-5bb82b8",
+      "category": "bug",
+      "statement": "The end-of-turn notification used the previous turn's reply.",
+      "commit": "5bb82b8",
+      "sourceFile": "src/lib/notifications.ts",
+      "testFile": "src/lib/notifications.prop.test.ts",
+      "kind": "model",
+      "status": "covered"
+    },
+    {
+      "id": "bug-1cde2bb",
+      "category": "bug",
+      "statement": "The notification body did not use the bot's real message.",
+      "commit": "1cde2bb",
+      "sourceFile": "src/lib/notifications.ts",
+      "testFile": "src/lib/notifications.prop.test.ts",
+      "kind": "model",
+      "status": "covered"
+    },
+    {
+      "id": "bug-183d534",
+      "category": "bug",
+      "statement": "Question forms: untitled questions in the last reply; fenced code must never become a form.",
+      "commit": "183d534",
+      "sourceFile": "src/lib/questions.ts",
+      "testFile": "src/lib/questions.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-a13fb4b",
+      "category": "bug",
+      "statement": "Mail cards wrapped in a text block were not rendered.",
+      "commit": "a13fb4b",
+      "sourceFile": "src/lib/mail.ts",
+      "testFile": "src/lib/mail.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-01907cf",
+      "category": "bug",
+      "statement": "Compaction setting (Auto/Manual) and its snapshot on manual save.",
+      "commit": "01907cf",
+      "sourceFile": "server/compaction.mjs",
+      "testFile": "server/compaction.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-4a35810",
+      "category": "bug",
+      "statement": "Session context usage was wrong after auto-routed turns.",
+      "commit": "4a35810",
+      "sourceFile": "server/compaction.mjs",
+      "testFile": "server/compaction.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-959db54",
+      "category": "bug",
+      "statement": "Coding subagents showed raw NDJSON or command lines.",
+      "commit": "959db54",
+      "sourceFile": "src/lib/agent-process.ts",
+      "testFile": "src/lib/agent-process.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "bug-5c96fc0",
+      "category": "bug",
+      "statement": "Splash-gate queue kept dead jobs.",
+      "commit": "5c96fc0",
+      "sourceFile": "server/splash-gate.mjs",
+      "testFile": "server/splash-gate.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-4f810e6",
+      "category": "bug",
+      "statement": "Memory-pressure guard and per-bot soft budget.",
+      "commit": "4f810e6",
+      "sourceFile": "server/auto-router/bot-budget.mjs",
+      "testFile": "server/auto-router/bot-budget.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-aeb3d64",
+      "category": "bug",
+      "statement": "Bot videos must stream from an allowlist only.",
+      "commit": "aeb3d64",
+      "sourceFile": "server/video-stream.mjs",
+      "testFile": "server/video-stream.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-e4697d4",
+      "category": "bug",
+      "statement": "Cited videos needed a cached poster and bare-name resolution.",
+      "commit": "e4697d4",
+      "sourceFile": "server/cite-resolve.mjs",
+      "testFile": "server/cite-resolve.test.mjs",
+      "kind": "example",
+      "status": "covered"
+    },
+    {
+      "id": "bug-1414f28",
+      "category": "bug",
+      "statement": "A relative cited path must resolve before returning 404.",
+      "commit": "1414f28",
+      "sourceFile": "server/cite-resolve.mjs",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-d938848",
+      "category": "bug",
+      "statement": "Scrolling without a gesture unstuck the chat from the bottom.",
+      "commit": "d938848",
+      "sourceFile": "src/components/MessageList.tsx",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-a123ad2",
+      "category": "bug",
+      "statement": "Renderer read the selected bot before one was selected.",
+      "commit": "a123ad2",
+      "sourceFile": "src/App.tsx",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-bd68c4d",
+      "category": "bug",
+      "statement": "Status race in the E2E test.",
+      "commit": "bd68c4d",
+      "sourceFile": "tests/e2e.mjs",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-d933cd3",
+      "category": "bug",
+      "statement": "E2E waited too little for an end-of-turn notification on slow CI.",
+      "commit": "d933cd3",
+      "sourceFile": "tests/e2e.mjs",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-e47c426",
+      "category": "bug",
+      "statement": "E2E waited too little for the session status poll on slow CI.",
+      "commit": "e47c426",
+      "sourceFile": "tests/e2e.mjs",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-10e742b",
+      "category": "bug",
+      "statement": "Places streaming test was flaky on slow CI.",
+      "commit": "10e742b",
+      "sourceFile": "tests/e2e.mjs",
+      "testFile": "tests/e2e.mjs",
+      "kind": "e2e",
+      "status": "covered"
+    },
+    {
+      "id": "bug-2603597",
+      "category": "bug",
+      "statement": "package.json was overwritten by an archive extraction run inside the repository; process rule, not testable in code.",
+      "commit": "2603597",
+      "sourceFile": "package.json",
+      "testFile": "",
+      "kind": "structural",
+      "status": "accepted-design"
+    },
+    {
+      "id": "bug-867ea86",
+      "category": "bug",
+      "statement": "Shared memory context dropped the user prompt when no mode note was set (B11).",
+      "commit": "867ea86",
+      "sourceFile": "src/lib/shared-memory.ts",
+      "testFile": "src/lib/shared-memory.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "A1",
+      "category": "counterexample",
+      "statement": "closeConversation keeps the issued relisten generation, so a token issued before the close still arms one 30 s listen.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "",
+      "kind": "model",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "A2",
+      "category": "counterexample",
+      "statement": "Any spoken reply, even one chosen by the page, earns the next hands-free listen; tightening awaits a maintainer decision.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "",
+      "kind": "model",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "A3",
+      "category": "counterexample",
+      "statement": "One listen at a time depends on the caller passing `listening`; the gate should hold that state itself.",
+      "sourceFile": "electron/dictation-gate.cjs",
+      "testFile": "",
+      "kind": "model",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B1",
+      "category": "counterexample",
+      "statement": "A failed or pending second identical message sent within the echo window is dropped as an echo of the first persisted one.",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B2",
+      "category": "counterexample",
+      "statement": "On a shared id the cached body always wins, even when the server copy is more complete.",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "src/store/chat.prop.test.ts",
+      "kind": "property",
+      "status": "accepted-design"
+    },
+    {
+      "id": "B4",
+      "category": "counterexample",
+      "statement": "Mail digest whitespace normalisation differs between TypeScript and Python (U+FEFF, U+2028, U+001C-U+001F, U+0085).",
+      "sourceFile": "src/lib/mail.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B5",
+      "category": "counterexample",
+      "statement": "turnReply does not check isSilentMessage, so a silent reply can become a notification body.",
+      "sourceFile": "src/lib/notifications.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B6",
+      "category": "counterexample",
+      "statement": "A removal mark with a null card restores null.",
+      "sourceFile": "src/lib/bot-manage.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B7",
+      "category": "counterexample",
+      "statement": "The app URL check misses loopback forms such as `localhost.`, other 127/8 addresses, [::1], IPv4-mapped IPv6 and 0.0.0.0.",
+      "sourceFile": "electron/links.cjs",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B8",
+      "category": "counterexample",
+      "statement": "A remembered model with a future timestamp never expires.",
+      "sourceFile": "src/lib/model-memory.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B9",
+      "category": "counterexample",
+      "statement": "validAddresses accepts `attacker@x.com<victim@y.org>` and `foo <a@b.c`.",
+      "sourceFile": "src/lib/mail.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "B10",
+      "category": "counterexample",
+      "statement": "Server and client media/document type lists were only kept in sync by a comment; now compared by a test.",
+      "sourceFile": "server/media-paths.mjs",
+      "testFile": "server/media-paths.prop.test.mjs",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "B11",
+      "category": "counterexample",
+      "statement": "sharedMemoryApiText dropped the user prompt when apiText was undefined.",
+      "commit": "867ea86",
+      "sourceFile": "src/lib/shared-memory.ts",
+      "testFile": "src/lib/shared-memory.prop.test.ts",
+      "kind": "property",
+      "status": "covered"
+    },
+    {
+      "id": "B12",
+      "category": "counterexample",
+      "statement": "withoutEchoedRows is not idempotent: with two identical optimistic rows, a second pass drops the survivor once the first freed its persisted match.",
+      "sourceFile": "src/store/chat.ts",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    },
+    {
+      "id": "Inv-32",
+      "category": "counterexample",
+      "statement": "compressionBody passes a null threshold through to the profile write.",
+      "sourceFile": "server/compaction.mjs",
+      "testFile": "",
+      "kind": "property",
+      "status": "planned-phase-6"
+    }
+  ]
+}
