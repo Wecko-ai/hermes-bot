@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { propParams } from '../../tests/prop-config.mjs'
-import { forgetTurn, noteTurnEvent, noteTurnInput, noteTurnSilence, resetTurns, turnEndsFromRows, turnForUser } from './notifications'
+import { forgetTurn, noteTurnEvent, noteTurnInput, noteTurnSilence, resetTurns, turnEndsFromRows, turnForUser, turnReply } from './notifications'
 
 // Property tests for the end-of-turn notification decision: who started the turn and whether it ended in silence.
 
@@ -202,5 +202,15 @@ describe('turnEndsFromRows properties', () => {
       expect(turnForUser('iris')).toBe(!isBotInput(text) && answer !== '[SILENT]')
       expect(turnForUser('orion')).toBe(false)
     }), propParams())
+  })
+
+  it('B5: turnReply never returns a silent marker or blank message as a notification reply', () => {
+    const now = 1_700_000_000_000
+    const createdAt = new Date(now - 1_000).toISOString()
+    const silent = fc.constantFrom('NO_REPLY', 'NOREPLY', '[SILENT]', 'NO_REPLY ', '\n[SILENT]\n', '', '   ')
+    fc.assert(fc.property(silent, (content) => {
+      expect(turnReply([{ role: 'assistant', content, createdAt }], now)).toBeUndefined()
+    }), propParams())
+    expect(turnReply([{ role: 'assistant', content: 'All done.', createdAt }], now)).toBe('All done.')
   })
 })

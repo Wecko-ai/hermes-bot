@@ -6,6 +6,7 @@
  */
 const STORAGE_KEY = 'hermesbot-model-memory'
 export const MODEL_MEMORY_MS = 7 * 24 * 60 * 60 * 1000
+export const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000
 
 /** Per provider slug: its models in picker order, each with the last time a listing had it. */
 export type ModelMemory = Record<string, Array<[model: string, seen: number]>>
@@ -37,7 +38,7 @@ export function writeModelMemory(memory: ModelMemory) {
 export function withRememberedModels(listed: string[], remembered: Array<[string, number]> = [], now = Date.now(), unavailable: ReadonlySet<string> = new Set()) {
   const result = [...listed]
   const present = new Set(listed)
-  const recent = remembered.filter(([model, seen]) => now - seen < MODEL_MEMORY_MS && !unavailable.has(model))
+  const recent = remembered.filter(([model, seen]) => Number.isFinite(seen) && seen <= now + MAX_FUTURE_SKEW_MS && now - seen < MODEL_MEMORY_MS && !unavailable.has(model))
   recent.forEach(([model], index) => {
     if (present.has(model)) return
     let at = 0

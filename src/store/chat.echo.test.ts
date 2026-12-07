@@ -56,4 +56,31 @@ describe('optimistic rows echoed by the gateway transcript', () => {
     ]
     expect(withoutEchoedRows(list).map((m) => m.id)).toEqual(['50', 'local-9'])
   })
+
+  it('B1: never drops a failed transient row, even within the echo window', () => {
+    const list = [
+      row('100', 'user', 'ok', '2026-11-27T06:00:00.000Z'),
+      { ...row('local-failed', 'user', 'ok', '2026-11-27T06:00:00.100Z'), failed: true },
+    ]
+    expect(withoutEchoedRows(list).map((m) => m.id)).toEqual(['100', 'local-failed'])
+  })
+
+  it('B1 & B12: keeps a second identical send after a persisted row and stays idempotent', () => {
+    const list = [
+      row('100', 'user', 'ok', '2026-11-27T06:00:00.000Z'),
+      row('local-1', 'user', 'ok', '2026-11-27T06:00:00.100Z'),
+      row('local-2', 'user', 'ok', '2026-11-27T06:00:05.000Z'),
+    ]
+    const once = withoutEchoedRows(list)
+    expect(once.map((m) => m.id)).toEqual(['100', 'local-2'])
+    expect(withoutEchoedRows(once)).toEqual(once)
+
+    const sameTime = [
+      row('100', 'user', 'ok', '2026-11-27T06:00:00.000Z'),
+      row('local-1', 'user', 'ok', '2026-11-27T06:00:00.000Z'),
+      row('local-2', 'user', 'ok', '2026-11-27T06:00:00.000Z'),
+    ]
+    const onceSame = withoutEchoedRows(sameTime)
+    expect(withoutEchoedRows(onceSame)).toEqual(onceSame)
+  })
 })

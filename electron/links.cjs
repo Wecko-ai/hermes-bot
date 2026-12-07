@@ -7,14 +7,22 @@
 // browser holding one of its URLs is a needless copy of a local, signed-in address.
 
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '0.0.0.0'])
+const OCTET = '(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)'
+const IPV4_LOOPBACK = new RegExp(`^127\\.${OCTET}\\.${OCTET}\\.${OCTET}$`)
+const MAPPED_LOOPBACK = new RegExp(`^\\[::ffff:(?:7f[0-9a-f]{2}:[0-9a-f]{1,4}|127\\.${OCTET}\\.${OCTET}\\.${OCTET})\\]$`)
+
+function isLoopbackHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/\.+$/, '')
+  if (host === 'localhost' || host === '[::1]' || host === '[::]' || host === '0.0.0.0') return true
+  return IPV4_LOOPBACK.test(host) || MAPPED_LOOPBACK.test(host)
+}
 
 /** True for a URL served by the app's own local server, whatever loopback name it uses. */
 function isAppUrl(url, appOrigin) {
   const app = new URL(appOrigin)
   if (url.origin === app.origin) return true
   const port = (value) => value.port || (value.protocol === 'https:' ? '443' : '80')
-  return LOOPBACK_HOSTS.has(url.hostname) && LOOPBACK_HOSTS.has(app.hostname) && port(url) === port(app)
+  return isLoopbackHost(url.hostname) && isLoopbackHost(app.hostname) && port(url) === port(app)
 }
 
 /** The URL to give to shell.openExternal, or null when the link must not leave the app. */

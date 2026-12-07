@@ -1082,7 +1082,19 @@ export default function App() {
     const timer = setInterval(() => {
       if (document.hidden || !useRosterStore.getState().connected) return
       loadRoster(client).then((roster) => {
-        setBots((current) => mergeRoster(current, roster.bots, useRosterStore.getState().selected, (slug) => getCached(slug)?.chat.running === true))
+        const finished: string[] = []
+        setBots((current) => {
+          const next = mergeRoster(current, roster.bots, useRosterStore.getState().selected, (slug) => getCached(slug)?.chat.running === true)
+          const before = new Map(current.map((bot) => [bot.slug, bot]))
+          for (const bot of next) {
+            const old = before.get(bot.slug)
+            if (old && BUSY.has(old.status) && bot.status === 'idle' && !bot.workerActive && !bot.browserOwner && !followedLive(bot.slug)) {
+              finished.push(bot.slug)
+            }
+          }
+          return next
+        })
+        for (const slug of finished) markDone(slug)
       }).catch(() => { /* the connection is reported by the sidebar footer */ })
     }, 30_000)
     return () => clearInterval(timer)

@@ -221,6 +221,7 @@ const dictation = createDictation({
   // While the microphone is open, a mark on the Dock icon that the page cannot hide (macOS adds its own indicator).
   onMicrophone: (open) => {
     microphoneOpen = open
+    dictationGate?.setListening?.(open)
     app.dock?.setBadge(open ? '●' : '')
   },
 })

@@ -5,16 +5,17 @@ import fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { propParams } from '../../tests/prop-config.mjs'
 import type { ChatMessage } from '../types'
-import { approvedMailDocument, approvedMailIds, approvedMailPrompt, mailDigest, parseMailBlock, type MailDraft } from './mail'
+import { approvedMailDocument, approvedMailIds, approvedMailPrompt, mailDigest, parseMailBlock, validAddresses, type MailDraft } from './mail'
 
-// Clean text only: letters, digits, punctuation, spaces, a few accents and emoji.
-// Known counterexample B4 (Phase 6) excluded: TS and Python normalise U+FEFF, U+2028/2029, U+001C-U+001F, U+0085 and
-// non-ASCII whitespace differently, so none of them is generated.
-const word = fc.constantFrom('alpha', 'beta', 'Re:', 'Hello', 'a@example.com', '<id@example.org>', 'café', 'été', 'naïve', '\u{1F600}', '\u{1F4E7}', '42', '-', '"q"', 'x;y', "it's", 'a:b')
+const trimAscii = (value: string) => value.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '')
+const trimBodyEnd = (value: string) => value.replace(/\r\n/g, '\n').replace(/[ \t\r\n\f\v]+$/, '')
+
+// Includes Unicode edge whitespace/separators (U+FEFF, U+2028/2029, U+0085, U+001C-U+001F) for B4 differential checks.
+const word = fc.constantFrom('alpha', 'beta', 'Re:', 'Hello', 'a@example.com', '<id@example.org>', 'café', 'été', 'naïve', '\u{1F600}', '\u{1F4E7}', '42', '-', '"q"', 'x;y', "it's", 'a:b', '\ufeff', '\u2028', '\u2029', '\u0085', '\u001c', '\u001f')
 const line = fc.array(word, { maxLength: 4 }).map((list) => list.join(' '))
 const nonEmptyLine = fc.array(word, { minLength: 1, maxLength: 4 }).map((list) => list.join(' '))
-const bodyLine = fc.array(fc.oneof(word, fc.constant('')), { maxLength: 4 }).map((list) => list.join(' ').trimEnd())
-const body = fc.array(bodyLine, { minLength: 1, maxLength: 5 }).map((lines) => lines.join('\n')).filter((text) => text.trim() !== '').map((text) => text.trimEnd())
+const bodyLine = fc.array(fc.oneof(word, fc.constant('')), { maxLength: 4 }).map((list) => trimBodyEnd(list.join(' ')))
+const body = fc.array(bodyLine, { minLength: 1, maxLength: 5 }).map((lines) => lines.join('\n')).filter((text) => trimBodyEnd(text) !== '').map(trimBodyEnd)
 
 const draftArb: fc.Arbitrary<MailDraft> = fc.record({
   id: nonEmptyLine,
@@ -36,7 +37,7 @@ describe('mail digest', () => {
   it('changes when any covered field changes', async () => {
     // Guards Inv. 33 / a13fb4b: the digest binds every header the script copies, so none can be swapped after approval.
     await fc.assert(fc.asyncProperty(draftArb, fc.constantFrom(...covered), nonEmptyLine, async (draft, field, other) => {
-      fc.pre(draft[field].trim() !== other)
+      fc.pre(trimAscii(draft[field]) !== trimAscii(other))
       expect(await mailDigest({ ...draft, [field]: other })).not.toBe(await mailDigest(draft))
     }), propParams())
   })
@@ -89,14 +90,14 @@ describe('approved document', () => {
       expect(new Set(positions).size).toBe(positions.length)
       expect(names[names.length - 1]).toBe('Approved-Digest')
       for (const required of ['Id', 'From', 'To', 'Cc', 'Subject']) expect(names).toContain(required)
-      expect(doc.slice(split + 2)).toBe(draft.body.replace(/\r\n/g, '\n').replace(/\s+$/, ''))
+      expect(doc.slice(split + 2)).toBe(trimBodyEnd(draft.body))
     }), propParams())
   })
 
   it('parses back to the same one-line fields, and the digest recomputed from them matches', async () => {
     // Guards Inv. 33 / Inv. 34: what the script reads is exactly what was approved, hostile fields included.
     await fc.assert(fc.asyncProperty(hostileDraft, async (draft) => {
-      const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim()
+      const oneLine = (value: string) => trimAscii(value.replace(/[\r\n]+/g, ' '))
       fc.pre(oneLine(draft.id) !== '')
       const doc = await approvedMailDocument(draft)
       const parsed = parseMailBlock(doc)
@@ -105,7 +106,7 @@ describe('approved document', () => {
         id: oneLine(draft.id), draftId: oneLine(draft.draftId), from: oneLine(draft.from), to: oneLine(draft.to), cc: oneLine(draft.cc),
         subject: oneLine(draft.subject), inReplyTo: oneLine(draft.inReplyTo), references: oneLine(draft.references), replyLabel: '',
       })
-      expect(parsed?.body).toBe(draft.body.replace(/\r\n/g, '\n').replace(/\s+$/, ''))
+      expect(parsed?.body).toBe(trimBodyEnd(draft.body))
       expect(doc).toContain(`Approved-Digest: ${await mailDigest(parsed as MailDraft)}\n`)
     }), propParams())
   })
@@ -114,7 +115,7 @@ describe('approved document', () => {
 const runs = fc.array(fc.oneof(
   fc.integer({ min: 1, max: 9 }).map((n) => '`'.repeat(n)),
   fc.constantFrom('text', ' ', '\n', '\n\n', 'code', '```js\n', '~~~'),
-), { maxLength: 10 }).map((list) => list.join('')).filter((text) => text.trim() !== '').map((text) => text.trimEnd())
+), { maxLength: 10 }).map((list) => list.join('')).filter((text) => trimBodyEnd(text) !== '').map(trimBodyEnd)
 
 describe('approved prompt fence', () => {
   const fenceOf = (prompt: string) => /^(`+)hermes-mail-approved$/m.exec(prompt)?.[1] ?? ''
@@ -139,7 +140,7 @@ describe('approved prompt fence', () => {
     await fc.assert(fc.asyncProperty(draftArb, runs, async (draft, text) => {
       const prompt = await approvedMailPrompt({ ...draft, body: text })
       const message: ChatMessage = { id: 'u1', role: 'user', content: prompt, createdAt: null }
-      expect(approvedMailIds([message]).has(draft.id.trim())).toBe(true)
+      expect(approvedMailIds([message]).has(trimAscii(draft.id))).toBe(true)
     }), propParams())
   })
 })
@@ -196,6 +197,51 @@ describe.skipIf(!hasPython)('TS and Python agree', () => {
       expect(result.declared).toBe(await mailDigest(draft))
       expect(result.digest).toBe(result.declared)
       expect(result.body).toBe(draft.body)
+    }), propParams())
+  })
+
+  it('B4: agrees between TS and Python on U+FEFF, U+2028/2029, U+0085 and U+001C-U+001F whitespace edges', async () => {
+    for (const marker of ['\ufeff', '\u2028', '\u2029', '\u0085', '\u001c', '\u001d', '\u001e', '\u001f']) {
+      const edgeDraft: MailDraft = {
+        id: `m-${marker}`,
+        draftId: `42${marker}`,
+        from: `${marker}sender@example.com${marker}`,
+        to: `to@example.com${marker}`,
+        cc: '',
+        subject: `Subject ${marker}`,
+        replyLabel: '',
+        inReplyTo: `<id@example.com>${marker}`,
+        references: '',
+        body: `Body line\n\n${marker}`,
+      }
+      const doc = await approvedMailDocument(edgeDraft)
+      const parsed = await ask({ op: 'parse', text: doc })
+      expect(parsed.declared).toBe(await mailDigest(edgeDraft))
+      expect(parsed.digest).toBe(parsed.declared)
+      expect(parsed.body).toBe(`Body line\n\n${marker}`)
+    }
+  })
+})
+
+describe('validAddresses properties (B9)', () => {
+  const localPart = fc.constantFrom('a', 'alice', 'bot-1')
+  const domainPart = fc.constantFrom('example.com', 'sub.example.org')
+  const validBare = fc.tuple(localPart, domainPart).map(([l, d]) => `${l}@${d}`)
+  const validDisplay = fc.tuple(fc.constantFrom('Alice', 'Team Lead'), validBare).map(([name, addr]) => `${name} <${addr}>`)
+
+  it('accepts valid bare or named addresses and rejects spoofed or unclosed forms', () => {
+    fc.assert(fc.property(fc.oneof(validBare, validDisplay), (addr) => {
+      expect(validAddresses(addr)).toBe(true)
+    }), propParams())
+    const bad = fc.oneof(
+      fc.tuple(validBare, validBare).map(([a, b]) => `${a}<${b}>`),
+      fc.tuple(validBare, validBare).map(([a, b]) => `${a} <${b}>`),
+      validBare.map((a) => `foo <${a}`),
+      validBare.map((a) => `foo <${a}> extra`),
+      validBare.map((a) => `<${a}`),
+    )
+    fc.assert(fc.property(bad, (addr) => {
+      expect(validAddresses(addr)).toBe(false)
     }), propParams())
   })
 })

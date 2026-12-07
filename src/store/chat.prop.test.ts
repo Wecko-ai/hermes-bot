@@ -14,7 +14,7 @@ const entry = (messages: ChatMessage[]): ChatCacheEntry => ({
 })
 
 type Kind = 'persisted' | 'local' | 'background'
-interface Spec { kind: Kind; role: 'user' | 'assistant'; text: string; offset: number | null }
+interface Spec { kind: Kind; role: 'user' | 'assistant'; text: string; offset: number | null; failed: boolean }
 
 const specArb: fc.Arbitrary<Spec> = fc.record({
   kind: fc.constantFrom<Kind>('persisted', 'local', 'background'),
@@ -22,6 +22,7 @@ const specArb: fc.Arbitrary<Spec> = fc.record({
   text: fc.constantFrom('ok', 'yes', ' ok ', 'a  b', 'a b'),
   // Offsets spread over more than the echo window so that some pairs match and some do not.
   offset: fc.option(fc.integer({ min: -3600, max: 3600 }), { nil: null }),
+  failed: fc.boolean(),
 })
 
 /** Rows with unique ids: numeric for persisted rows, `local-N` / `background-N` for optimistic ones. */
@@ -31,6 +32,7 @@ function build(specs: Spec[]): ChatMessage[] {
     role: spec.role,
     content: spec.text,
     createdAt: spec.offset === null ? null : iso(spec.offset),
+    ...(spec.kind !== 'persisted' && spec.failed ? { failed: true } : {}),
   }))
 }
 
@@ -39,13 +41,16 @@ const norm = (text: string) => text.replace(/\s+/g, ' ').trim()
 const key = (row: ChatMessage) => `${row.role}|${norm(row.content)}`
 
 describe('withoutEchoedRows (properties)', () => {
-  it('never loses a persisted row and keeps the order of what remains', () => {
-    // Guards 4b65840 / Inv. 23: only optimistic rows may be dropped; the gateway transcript is never touched.
-    // Known counterexample B1 (Phase 6) excluded: no `failed` rows and no pending duplicate in the window are generated.
+  it('never loses a persisted or failed row and keeps the order of what remains', () => {
+    // Guards 4b65840 / Inv. 23 / B1: persisted rows and failed optimistic rows are never dropped.
     fc.assert(fc.property(fc.array(specArb, { maxLength: 30 }), (specs) => {
       const rows = build(specs)
       const out = withoutEchoedRows(rows)
       expect(out.filter((r) => !isTransient(r))).toEqual(rows.filter((r) => !isTransient(r)))
+      const outIds = new Set(out.map((r) => r.id))
+      for (const r of rows) {
+        if (isTransient(r) && r.failed) expect(outIds.has(r.id)).toBe(true)
+      }
       const ids = rows.map((r) => r.id)
       let cursor = 0
       for (const r of out) {
@@ -72,21 +77,9 @@ describe('withoutEchoedRows (properties)', () => {
     }), propParams())
   })
 
-  it('applying it twice equals applying it once when optimistic texts are distinct', () => {
-    // Guards Inv. 23: a sync result that is cached and re-synced stays stable.
-    // Restricted: two optimistic rows with the same role and text are excluded, because the second pass
-    // lets the survivor claim the persisted row freed by the dropped one (reported as a new finding).
-    const distinct = (specs: Spec[]) => {
-      const seen = new Set<string>()
-      return specs.every((s) => {
-        if (s.kind === 'persisted') return true
-        const k = `${s.role}|${norm(s.text)}`
-        if (seen.has(k)) return false
-        seen.add(k)
-        return true
-      })
-    }
-    fc.assert(fc.property(fc.array(specArb, { maxLength: 30 }).filter(distinct), (specs) => {
+  it('is idempotent for arbitrary optimistic rows, even with identical texts', () => {
+    // Guards Inv. 23 / B12: a sync result that is cached and re-synced stays stable.
+    fc.assert(fc.property(fc.array(specArb, { maxLength: 30 }), (specs) => {
       const once = withoutEchoedRows(build(specs))
       expect(withoutEchoedRows(once)).toEqual(once)
     }), propParams())

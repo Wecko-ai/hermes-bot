@@ -48,6 +48,8 @@ function createDictationGate({ now = Date.now } = {}) {
   // Longest listen for the start that `armStart` armed, then for the one `takeStart` let through.
   let armedLimit = MAX_LISTEN_MS
   let startLimit = MAX_LISTEN_MS
+  // Hardware microphone state held by the main process (A3: independent of page args).
+  let listening = false
 
   return {
     /** Input of the window, from the system. Only a deliberate gesture counts, and it replaces the last one. */
@@ -79,6 +81,12 @@ function createDictationGate({ now = Date.now } = {}) {
      */
     armStart(token) {
       if (!token || token.generation !== generation || token.generation !== issuedGeneration) return false
+      if (token.relisten === true && (!conversationUntil || now() > conversationUntil)) {
+        conversationUntil = 0
+        speechCredit = false
+        issuedGeneration = 0
+        return false
+      }
       issuedGeneration = 0
       startUntil = now() + START_WINDOW_MS
       armedLimit = token.relisten === true ? RELISTEN_MAX_LISTEN_MS : MAX_LISTEN_MS
@@ -102,8 +110,15 @@ function createDictationGate({ now = Date.now } = {}) {
       return conversationUntil
     },
     closeConversation() {
+      generation += 1
+      issuedGeneration = 0
+      startUntil = 0
       conversationUntil = 0
       speechCredit = false
+    },
+    /** Updates whether the native microphone is currently open (wired from main.cjs onMicrophone). */
+    setListening(active) {
+      listening = active === true
     },
     /** The native voice finished (or failed) an utterance: the next hands-free listen may follow. */
     noteSpeechEnd() {
@@ -113,13 +128,14 @@ function createDictationGate({ now = Date.now } = {}) {
      * In an open conversation, window in front: a token for one `prepare` without a gesture, armed by
      * `armStart` like the gesture's. Null when the conversation is over or the window is not in front.
      */
-    mayRelisten({ focused, visible, listening = false }) {
+    mayRelisten({ focused, visible, listening: callerListening = false } = {}) {
       if (!conversationUntil) return null
       if (now() > conversationUntil) {
         conversationUntil = 0
+        speechCredit = false
         return null
       }
-      if (focused !== true || visible !== true || listening) return null
+      if (focused !== true || visible !== true || listening || callerListening) return null
       if (!speechCredit || relistens >= MAX_RELISTENS) return null
       speechCredit = false
       relistens += 1

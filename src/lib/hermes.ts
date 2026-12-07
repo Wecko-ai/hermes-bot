@@ -221,7 +221,7 @@ export interface ServerRequest {
   params: Json
 }
 
-const ANSWERED_HERE = new Set(['approval', 'vault.save_login', 'vault.unlock_prompt', 'vault.code', 'vault.secure_form'])
+export const ANSWERED_HERE = new Set(['approval', 'vault.save_login', 'vault.unlock_prompt', 'vault.code', 'vault.secure_form'])
 
 export class HermesClient {
   private serverRequestListeners = new Set<(request: ServerRequest) => void>()

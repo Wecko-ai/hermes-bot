@@ -20,6 +20,10 @@ def fail(message: str) -> None:
     sys.exit(2)
 
 
+# Explicit ASCII whitespace set matching mail.ts so Unicode whitespace/separators keep identical digests.
+ASCII_WS = " \t\r\n\f\v"
+
+
 def parse_approved(text: str) -> tuple[dict[str, str], str]:
     head, separator, body = text.replace("\r\n", "\n").lstrip("\n").partition("\n\n")
     if not separator:
@@ -28,8 +32,8 @@ def parse_approved(text: str) -> tuple[dict[str, str], str]:
     for line in head.split("\n"):
         name, colon, value = line.partition(":")
         if colon:
-            headers[name.strip().lower()] = value.strip()
-    return headers, body.rstrip()
+            headers[name.strip(ASCII_WS).lower()] = value.strip(ASCII_WS)
+    return headers, body.rstrip(ASCII_WS)
 
 
 # Same canonical form as mailDigest in the app: these fields, then the body.
@@ -90,7 +94,7 @@ def main() -> None:
         if parseaddr(str(draft["From"] or ""))[1].lower() != address.lower():
             fail("the draft does not come from the approved sender")
     for name in THREAD_HEADERS:
-        approved = headers.get(name.lower(), "").strip()
+        approved = headers.get(name.lower(), "").strip(ASCII_WS)
         if draft is not None and header_text(draft, name) != approved:
             fail(f"the draft {name} does not match the approved mail")
         if approved:

@@ -24,8 +24,10 @@ const HEADERS = new Map<string, keyof MailDraft>([
   ['in-reply-to', 'inReplyTo'], ['references', 'references'],
 ])
 
-const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim()
-const normalizedBody = (value: string) => value.replace(/\r\n/g, '\n').replace(/\s+$/, '')
+// Explicit ASCII whitespace set shared with prepare_approved.py so Unicode separators never diverge digests.
+const trimAscii = (value: string) => value.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '')
+const oneLine = (value: string) => trimAscii(value.replace(/[\r\n]+/g, ' '))
+const normalizedBody = (value: string) => value.replace(/\r\n/g, '\n').replace(/[ \t\r\n\f\v]+$/, '')
 
 /** Headers, blank line, body: the very format of a mail, safer for a model to write than JSON. */
 export function parseMailBlock(source: string): MailDraft | null {
@@ -34,14 +36,14 @@ export function parseMailBlock(source: string): MailDraft | null {
   const head = split < 0 ? text : text.slice(0, split)
   const draft: MailDraft = { id: '', draftId: '', from: '', to: '', cc: '', subject: '', replyLabel: '', inReplyTo: '', references: '', body: split < 0 ? '' : text.slice(split + 2) }
   for (const line of head.split('\n')) {
-    const match = /^([A-Za-z-]+):[ \t]*(.*)$/.exec(line)
+    const match = /^([A-Za-z-]+):[ \t]*([^\n]*)$/.exec(line)
     const key = match && HEADERS.get(match[1].toLowerCase())
-    if (match && key) draft[key] = match[2].trim()
+    if (match && key) draft[key] = trimAscii(match[2])
   }
   return draft.id && draft.body ? draft : null
 }
 
-const ADDRESS = /(^|<)[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+>?$/
+const ADDRESS = /^(?:[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+|(?:[^<>@,]*[^\s<>@,]|"[^"<>]+")\s*<[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+>)$/
 const addresses = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean)
 export const validAddresses = (value: string) => addresses(value).every((item) => ADDRESS.test(item))
 export const canSendMail = (draft: MailDraft) => Boolean(draft.from) && addresses(draft.to).length > 0 && validAddresses(draft.to) && validAddresses(draft.cc) && Boolean(draft.body.trim())

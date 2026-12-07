@@ -165,7 +165,14 @@ export function restoreBot(client: Client, slug: string) {
   return writeUiMeta(client, slug, (meta) => {
     const mark = meta.uiMeta[REMOVED_KEY]
     if (!isObject(mark)) return { [BOT_CARD_KEY]: { ...botCard(meta), hidden: false } }
-    return { [BOT_CARD_KEY]: isObject(mark.card) ? mark.card : null, [REMOVED_KEY]: null }
+    const currentCard = botCard(meta)
+    const hasCurrentFields = Object.keys(currentCard).some((key) => key !== 'hidden')
+    const restored = isObject(mark.card)
+      ? mark.card
+      : hasCurrentFields
+        ? { ...currentCard, hidden: false }
+        : null
+    return { [BOT_CARD_KEY]: restored, [REMOVED_KEY]: null }
   })
 }
 

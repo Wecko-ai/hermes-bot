@@ -38,8 +38,8 @@ function textKey(message: ChatMessage) {
 }
 
 const TRANSIENT_ID = /^(local|background)-/
-/** How far a persisted row may sit from the optimistic row it replaces (clock skew between machines included). */
-const ECHO_BEFORE_MS = 2 * 60 * 1000
+/** How far a persisted row may sit from the optimistic row it replaces (small clock skew without catching a second send). */
+const ECHO_BEFORE_MS = 2_000
 const ECHO_AFTER_MS = 30 * 60 * 1000
 
 function isPersistedId(id: string) {
@@ -49,39 +49,93 @@ function isPersistedId(id: string) {
 /**
  * Drops optimistic rows (`local-…` sends, `background-…` replies seen while another bot was open)
  * once the gateway transcript holds the same turn under a row id.
- * A delta re-read appends the persisted rows after the cached list, and the optimistic copies
- * would otherwise stay on screen next to them: the question and its answer showed twice.
- * Each persisted row absorbs at most one optimistic row, with the same role and text, created
- * close to it, so a message really sent twice stays twice.
+ * Failed optimistic rows are never dropped. Within each connected component of the echo graph
+ * between transient and persisted rows of the same key, transient rows are dropped only when every
+ * transient row in that component can be matched to a distinct persisted row (preserving idempotence).
  */
+function dropMatchedTransient(transient: number[], persisted: number[], messages: ChatMessage[], dropped: Set<number>) {
+  if (!transient.length || !persisted.length) return
+  const edges = new Map<number, number[]>()
+  const byPersisted = new Map<number, number[]>()
+  for (const t of transient) {
+    const at = Date.parse(messages[t].createdAt as string)
+    const neighbors: number[] = []
+    for (const p of persisted) {
+      const when = messages[p].createdAt ? Date.parse(messages[p].createdAt as string) : NaN
+      if (!Number.isFinite(when) || when < at - ECHO_BEFORE_MS || when > at + ECHO_AFTER_MS) continue
+      neighbors.push(p)
+      const back = byPersisted.get(p)
+      if (back) back.push(t)
+      else byPersisted.set(p, [t])
+      if (neighbors.length >= transient.length) break
+    }
+    if (neighbors.length) edges.set(t, neighbors)
+  }
+  const seenT = new Set<number>()
+  const seenP = new Set<number>()
+  for (const start of transient) {
+    if (seenT.has(start) || !edges.has(start)) continue
+    const compT: number[] = []
+    const queueT = [start]
+    seenT.add(start)
+    for (let i = 0; i < queueT.length; i += 1) {
+      const t = queueT[i]
+      compT.push(t)
+      for (const p of edges.get(t) ?? []) {
+        if (seenP.has(p)) continue
+        seenP.add(p)
+        for (const nextT of byPersisted.get(p) ?? []) {
+          if (!seenT.has(nextT)) { seenT.add(nextT); queueT.push(nextT) }
+        }
+      }
+    }
+    const matchOfP = new Map<number, number>()
+    const augment = (t: number, visitedP: Set<number>): boolean => {
+      for (const p of edges.get(t) ?? []) {
+        if (visitedP.has(p)) continue
+        visitedP.add(p)
+        const prev = matchOfP.get(p)
+        if (prev === undefined || augment(prev, visitedP)) {
+          matchOfP.set(p, t)
+          return true
+        }
+      }
+      return false
+    }
+    let matched = 0
+    for (const t of compT) {
+      if (augment(t, new Set())) matched += 1
+    }
+    if (matched === compT.length) compT.forEach((t) => dropped.add(t))
+  }
+}
+
 export function withoutEchoedRows(messages: ChatMessage[]) {
-  if (!messages.some((row) => TRANSIENT_ID.test(row.id))) return messages
+  if (!messages.some((row) => TRANSIENT_ID.test(row.id) && row.failed !== true)) return messages
   const persisted = new Map<string, number[]>()
+  const transient = new Map<string, number[]>()
   messages.forEach((row, index) => {
-    if (!isPersistedId(row.id)) return
-    const key = textKey(row)
-    const list = persisted.get(key)
-    if (list) list.push(index)
-    else persisted.set(key, [index])
-  })
-  if (!persisted.size) return messages
-  const claimed = new Set<number>()
-  const dropped = new Set<number>()
-  messages.forEach((row, index) => {
-    if (!TRANSIENT_ID.test(row.id) || !normalizedText(row.content)) return
-    const list = persisted.get(textKey(row))
-    if (!list) return
+    if (isPersistedId(row.id)) {
+      const key = textKey(row)
+      const list = persisted.get(key)
+      if (list) list.push(index)
+      else persisted.set(key, [index])
+      return
+    }
+    if (!TRANSIENT_ID.test(row.id) || row.failed === true || !normalizedText(row.content)) return
     const at = row.createdAt ? Date.parse(row.createdAt) : NaN
-    const match = list.find((candidate) => {
-      if (claimed.has(candidate)) return false
-      const when = messages[candidate].createdAt ? Date.parse(messages[candidate].createdAt as string) : NaN
-      if (!Number.isFinite(at) || !Number.isFinite(when)) return false
-      return when >= at - ECHO_BEFORE_MS && when <= at + ECHO_AFTER_MS
-    })
-    if (match === undefined) return
-    claimed.add(match)
-    dropped.add(index)
+    if (!Number.isFinite(at)) return
+    const key = textKey(row)
+    const list = transient.get(key)
+    if (list) list.push(index)
+    else transient.set(key, [index])
   })
+  if (!persisted.size || !transient.size) return messages
+  const dropped = new Set<number>()
+  for (const [key, tList] of transient) {
+    const pList = persisted.get(key)
+    if (pList) dropMatchedTransient(tList, pList, messages, dropped)
+  }
   return dropped.size ? messages.filter((_, index) => !dropped.has(index)) : messages
 }
 

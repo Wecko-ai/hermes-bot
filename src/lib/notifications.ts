@@ -1,5 +1,5 @@
 import type { BotStatus, ChatMessage } from '../types'
-import { isSilentMessage, withoutSilentMarkers } from './hermes'
+import { ANSWERED_HERE, isSilentMessage, withoutSilentMarkers } from './hermes'
 import { parseIncomingAgentMessage } from './inter-agent'
 
 export type NotificationKind = 'done' | 'question' | 'approval' | 'draft' | 'routine'
@@ -24,6 +24,7 @@ export function notificationForWaiting(sessionId: string | undefined, prompts: {
 const APPROVAL_METHODS = new Set(['approval'])
 
 export function notificationForRequest(method: string): NotificationKind | null {
+  if (!ANSWERED_HERE.has(method)) return null
   if (APPROVAL_METHODS.has(method)) return 'approval'
   if (method.startsWith('vault.')) return 'question'
   return null
@@ -189,6 +190,7 @@ export function turnReply(messages: ReplyMessage[], now = Date.now()) {
     // A step or tool row may sit after the reply; it is not the answer, nor the end of the search.
     if (last.progress || last.role === 'tool') continue
     if (last.role !== 'assistant' || last.technical || last.agent) return undefined
+    if (!last.content.trim() || isSilentMessage(last.content)) return undefined
     const at = Date.parse(last.createdAt ?? '')
     if (!Number.isFinite(at) || now - at > REPLY_FRESH_MS) return undefined
     return last.content

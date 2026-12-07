@@ -51,7 +51,7 @@ const NOW = new Date('2026-01-01T00:00:00.000Z')
 
 describe('bot removal properties', () => {
   it('remove then restore gives back the original card exactly', async () => {
-    // Guards Inv. 31: Delete is reversible. Known counterexample B6 (Phase 6) excluded: a profile with no card (`card: null`) restores to null.
+    // Guards Inv. 31: Delete is reversible.
     await fc.assert(fc.asyncProperty(card, others, async (original, rest) => {
       const { client, state } = fakeGateway('orion', { ...rest, [BOT_CARD_KEY]: original })
       await removeBot(client, 'orion', NOW)
@@ -99,5 +99,24 @@ describe('bot removal properties', () => {
       await restoreBot(orion.client, 'orion')
       expect(iris.state.uiMeta).toEqual({ [BOT_CARD_KEY]: second })
     }), propParams())
+  })
+
+  it('B6: restoreBot preserves existing card fields when removal mark has card: null, and still drops empty marks', async () => {
+    await fc.assert(fc.asyncProperty(card.filter((c) => Object.keys(c).some((k) => k !== 'hidden')), async (original) => {
+      const { client, state } = fakeGateway('orion', {
+        [BOT_CARD_KEY]: { ...original, hidden: true },
+        [REMOVED_KEY]: { removed_at: NOW.toISOString(), card: null },
+      })
+      await restoreBot(client, 'orion')
+      expect(state.uiMeta[BOT_CARD_KEY]).toEqual({ ...original, hidden: false })
+      expect(REMOVED_KEY in state.uiMeta).toBe(false)
+    }), propParams())
+
+    const empty = fakeGateway('orion', {
+      [BOT_CARD_KEY]: { hidden: true },
+      [REMOVED_KEY]: { removed_at: NOW.toISOString(), card: null },
+    })
+    await restoreBot(empty.client, 'orion')
+    expect(empty.state.uiMeta).toEqual({})
   })
 })

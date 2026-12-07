@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../types'
-import { APPROVED_MAIL_INSTRUCTION, approvedMailIds, approvedMailPrompt, canSendMail, hoistMailFences, mailDigest, parseMailBlock, withoutMailInstruction, type MailDraft } from './mail'
+import { APPROVED_MAIL_INSTRUCTION, approvedMailIds, approvedMailPrompt, canSendMail, hoistMailFences, mailDigest, parseMailBlock, validAddresses, withoutMailInstruction, type MailDraft } from './mail'
 
 const block = ['Id: m1', 'Draft-Id: 42', 'From: Bot <bot@exemple.test>', 'To: a@exemple.test', 'Cc:', 'Subject: Re: Bonjour', 'Reply-Label: « Bonjour » de A', 'In-Reply-To: <m@exemple.test>', 'References: <root@exemple.test> <m@exemple.test>', 'Constructor: rien', '', 'Ligne 1', '', 'Ligne 2', ''].join('\n')
 const draft = parseMailBlock(block) as MailDraft
@@ -23,6 +23,14 @@ describe('brouillon de mail', () => {
     expect(canSendMail({ ...draft, cc: 'a@exemple.test, faux' })).toBe(false)
     expect(canSendMail({ ...draft, to: 'A <a@exemple.test>, b@exemple.test' })).toBe(true)
     expect(canSendMail({ ...draft, body: '  ' })).toBe(false)
+  })
+
+  it('B9: rejects spoofed display-name addresses and unclosed angle brackets', () => {
+    expect(validAddresses('attacker@x.com<victim@y.org>')).toBe(false)
+    expect(validAddresses('foo <a@b.c')).toBe(false)
+    expect(validAddresses('foo <a@b.c> extra')).toBe(false)
+    expect(validAddresses('a@b.c <d@e.f>')).toBe(false)
+    expect(validAddresses('Alice <alice@example.org>, bob@example.com')).toBe(true)
   })
 
   it('calcule une empreinte stable sur ce qui est validé', async () => {

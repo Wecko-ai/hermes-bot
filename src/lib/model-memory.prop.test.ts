@@ -1,17 +1,16 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { propParams } from '../../tests/prop-config.mjs'
-import { MODEL_MEMORY_MS, withRememberedModels } from './model-memory'
+import { MAX_FUTURE_SKEW_MS, MODEL_MEMORY_MS, withRememberedModels } from './model-memory'
 
 const NOW = Date.parse('2026-12-01T12:00:00.000Z')
 const names = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']
 const subset = fc.uniqueArray(fc.constantFrom(...names), { maxLength: names.length })
 
-// Known counterexample B8 (Phase 6) excluded: a future `seen` never expires, so ages are generated >= 0.
 const scenario = fc.record({
   listed: subset,
   remembered: fc.uniqueArray(
-    fc.tuple(fc.constantFrom(...names), fc.integer({ min: 0, max: 2 * MODEL_MEMORY_MS })),
+    fc.tuple(fc.constantFrom(...names), fc.integer({ min: -10 * MODEL_MEMORY_MS, max: 2 * MODEL_MEMORY_MS })),
     { selector: ([model]) => model, maxLength: names.length },
   ),
   unavailable: subset,
@@ -22,14 +21,14 @@ const scenario = fc.record({
 }))
 
 describe('withRememberedModels (properties)', () => {
-  it('offers recent unavailable-free models and drops expired ones', () => {
-    // Guards Inv. 26: a model listed in the last 7 days stays offered, an older one vanishes.
+  it('offers recent unavailable-free models and drops expired or far-future ones', () => {
+    // Guards Inv. 26 / B8: a model listed in the last 7 days stays offered; older or far-future ones vanish.
     fc.assert(fc.property(scenario, (s) => {
       const { models } = withRememberedModels(s.listed, s.remembered, NOW, s.unavailable)
       const out = new Set(models)
       for (const [model, seen] of s.remembered) {
         if (s.listed.includes(model)) continue
-        const recent = NOW - seen < MODEL_MEMORY_MS
+        const recent = Number.isFinite(seen) && seen <= NOW + MAX_FUTURE_SKEW_MS && NOW - seen < MODEL_MEMORY_MS
         expect(out.has(model)).toBe(recent && !s.unavailable.has(model))
       }
     }), propParams())
@@ -54,5 +53,14 @@ describe('withRememberedModels (properties)', () => {
         expect(seen).toBe(s.listed.includes(model) ? NOW : old.get(model))
       }
     }), propParams())
+  })
+
+  it('B8: every remembered model eventually expires when time advances', () => {
+    fc.assert(fc.property(fc.constantFrom(...names), fc.integer({ min: 0, max: 100 * MODEL_MEMORY_MS }), (model, futureOffset) => {
+      const { memory } = withRememberedModels([], [[model, NOW + futureOffset]], NOW)
+      const later = withRememberedModels([], memory, NOW + MODEL_MEMORY_MS + MAX_FUTURE_SKEW_MS + 1)
+      expect(later.models).toEqual([])
+    }), propParams())
+    expect(withRememberedModels([], [['m1', Infinity]], NOW).models).toEqual([])
   })
 })

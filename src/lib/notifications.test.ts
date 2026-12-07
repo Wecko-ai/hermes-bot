@@ -99,6 +99,7 @@ describe('notifications', () => {
   it('classe les demandes de la gateway', () => {
     expect(notificationForRequest('approval')).toBe('approval')
     expect(notificationForRequest('vault.unlock_prompt')).toBe('question')
+    expect(notificationForRequest('vault.unknown')).toBeNull()
     expect(notificationForRequest('autre')).toBeNull()
   })
 

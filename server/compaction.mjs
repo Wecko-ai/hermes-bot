@@ -62,6 +62,8 @@ export function compressionOfConfig(config) {
 
 /** The body sent to Hermes: these two keys and nothing else. `threshold_tokens: null` means no cap. */
 export function compressionBody({ threshold, threshold_tokens: cap }) {
+  if (!isRatio(threshold)) throw new RangeError('Compaction threshold must be a finite ratio in (0, 1]')
+  if (cap !== null && !isTokens(cap)) throw new RangeError('Compaction threshold_tokens must be null or a positive integer')
   return { config: { compression: { threshold, threshold_tokens: cap } } }
 }
 

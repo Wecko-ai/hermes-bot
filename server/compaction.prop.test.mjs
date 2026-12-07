@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { propParams } from '../tests/prop-config.mjs'
 import {
   GAUGE_MAX, GAUGE_MIN, HERMES_DEFAULT_THRESHOLD, MAX_PROFILES, PROFILE_SLUG, SAFETY_NET_THRESHOLD,
-  compressionFrom, gaugeFrom, planProfile, profilesFrom,
+  compressionBody, compressionFrom, gaugeFrom, planProfile, profilesFrom,
 } from './compaction.mjs'
 
 const ratio = fc.integer({ min: 1, max: 100 }).map((n) => n / 100)
@@ -131,6 +131,20 @@ describe('compaction validation properties', () => {
       const out = compressionFrom({ threshold, threshold_tokens: cap })
       expect(out.threshold === null || isRatio(out.threshold)).toBe(true)
       expect(out.threshold_tokens === null || (Number.isInteger(out.threshold_tokens) && out.threshold_tokens > 0)).toBe(true)
+    }), propParams())
+  })
+
+  it('Inv-32: compressionBody rejects null, non-ratio thresholds and invalid token caps', () => {
+    const badThreshold = fc.oneof(
+      fc.constant(null), fc.constant(undefined), fc.constant(0), fc.constant(-0.1),
+      fc.constant(1.01), fc.constant(NaN), fc.constant(Infinity), fc.string(),
+    )
+    fc.assert(fc.property(badThreshold, fc.oneof(tokens, fc.constant(null)), (threshold, cap) => {
+      expect(() => compressionBody({ threshold, threshold_tokens: cap })).toThrow(RangeError)
+    }), propParams())
+    const badCap = fc.oneof(fc.constant(undefined), fc.constant(0), fc.constant(-5), fc.constant(1.5), fc.constant(1e9), fc.string())
+    fc.assert(fc.property(ratio, badCap, (threshold, cap) => {
+      expect(() => compressionBody({ threshold, threshold_tokens: cap })).toThrow(RangeError)
     }), propParams())
   })
 })

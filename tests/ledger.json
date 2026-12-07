@@ -6,8 +6,8 @@
       "category": "invariant",
       "statement": "One gesture authorizes exactly one dictation prepare.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -15,8 +15,8 @@
       "category": "invariant",
       "statement": "A gesture is a mouse press or a non-repeated Enter, never ordinary typing.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -24,8 +24,8 @@
       "category": "invariant",
       "statement": "A gesture expires after 2 seconds.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -33,8 +33,8 @@
       "category": "invariant",
       "statement": "A start needs an armed prepare within 10 seconds, with the window focused and visible, and is used once.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -42,8 +42,8 @@
       "category": "invariant",
       "statement": "A listen lasts at most 2 minutes, 30 seconds in hands-free mode.",
       "sourceFile": "electron/dictation.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -51,8 +51,8 @@
       "category": "invariant",
       "statement": "A hands-free conversation lasts at most 10 minutes and 30 listens, one listen at a time.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -60,8 +60,8 @@
       "category": "invariant",
       "statement": "In hands-free mode, a spoken reply must end between two listens.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -69,8 +69,8 @@
       "category": "invariant",
       "statement": "Blur, hide, minimize and navigation end every armed state.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "electron/dictation-gate.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -78,8 +78,8 @@
       "category": "invariant",
       "statement": "The microphone and the voice never run at the same time.",
       "sourceFile": "electron/speech.cjs",
-      "testFile": "electron/speech.test.mjs",
-      "kind": "example",
+      "testFile": "electron/dictation-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -117,7 +117,7 @@
       "category": "invariant",
       "statement": "Electron fuses are off in packaged builds.",
       "sourceFile": "electron/fuses.cjs",
-      "testFile": "electron/fuses.test.mjs",
+      "testFile": "tests/invariants-structural.test.mjs",
       "kind": "structural",
       "status": "covered"
     },
@@ -126,7 +126,7 @@
       "category": "invariant",
       "statement": "IPC handlers accept calls only from the main window, top frame, app origin (fromWindow).",
       "sourceFile": "electron/main.cjs",
-      "testFile": "electron/main.contract.test.mjs",
+      "testFile": "tests/invariants-structural.test.mjs",
       "kind": "structural",
       "status": "covered"
     },
@@ -136,7 +136,7 @@
       "statement": "The gateway session token never leaves the local gateway module.",
       "commit": "a46280b",
       "sourceFile": "server/local-gateway.mjs",
-      "testFile": "server/local-gateway.test.mjs",
+      "testFile": "tests/invariants-structural.test.mjs",
       "kind": "structural",
       "status": "covered"
     },
@@ -174,8 +174,8 @@
       "category": "invariant",
       "statement": "A WebSocket upgrade keeps the same session before and after each await.",
       "sourceFile": "server/gateway-upgrade.mjs",
-      "testFile": "server/gateway-upgrade.test.mjs",
-      "kind": "example",
+      "testFile": "server/gateway-upgrade.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -282,9 +282,9 @@
       "category": "invariant",
       "statement": "Unknown gateway requests get no answer from the app (one source of truth for answered request types).",
       "sourceFile": "src/lib/hermes.ts",
-      "testFile": "",
+      "testFile": "tests/invariants-structural.test.mjs",
       "kind": "proof",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "inv-31",
@@ -351,8 +351,8 @@
       "statement": "The splash gate drops dead jobs before picking the next one.",
       "commit": "5c96fc0",
       "sourceFile": "server/splash-gate.mjs",
-      "testFile": "server/splash-gate.test.mjs",
-      "kind": "example",
+      "testFile": "server/splash-gate.model.test.mjs",
+      "kind": "model",
       "status": "covered"
     },
     {
@@ -381,9 +381,9 @@
       "statement": "Opening a chat waited on routines while the gateway HTTP side could hang.",
       "commit": "8903958",
       "sourceFile": "src/App.tsx",
-      "testFile": "",
+      "testFile": "tests/e2e.mjs",
       "kind": "e2e",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "bug-a75cbbc",
@@ -780,9 +780,9 @@
       "category": "counterexample",
       "statement": "closeConversation keeps the issued relisten generation, so a token issued before the close still arms one 30 s listen.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "",
+      "testFile": "electron/dictation-gate.model.test.mjs",
       "kind": "model",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "A2",
@@ -791,25 +791,25 @@
       "sourceFile": "electron/dictation-gate.cjs",
       "testFile": "",
       "kind": "model",
-      "status": "planned-phase-6"
+      "status": "accepted-design"
     },
     {
       "id": "A3",
       "category": "counterexample",
       "statement": "One listen at a time depends on the caller passing `listening`; the gate should hold that state itself.",
       "sourceFile": "electron/dictation-gate.cjs",
-      "testFile": "",
+      "testFile": "electron/dictation-gate.model.test.mjs",
       "kind": "model",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B1",
       "category": "counterexample",
       "statement": "A failed or pending second identical message sent within the echo window is dropped as an echo of the first persisted one.",
       "sourceFile": "src/store/chat.ts",
-      "testFile": "",
+      "testFile": "src/store/chat.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B2",
@@ -825,54 +825,54 @@
       "category": "counterexample",
       "statement": "Mail digest whitespace normalisation differs between TypeScript and Python (U+FEFF, U+2028, U+001C-U+001F, U+0085).",
       "sourceFile": "src/lib/mail.ts",
-      "testFile": "",
+      "testFile": "src/lib/mail.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B5",
       "category": "counterexample",
       "statement": "turnReply does not check isSilentMessage, so a silent reply can become a notification body.",
       "sourceFile": "src/lib/notifications.ts",
-      "testFile": "",
+      "testFile": "src/lib/notifications.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B6",
       "category": "counterexample",
       "statement": "A removal mark with a null card restores null.",
       "sourceFile": "src/lib/bot-manage.ts",
-      "testFile": "",
+      "testFile": "src/lib/bot-manage.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B7",
       "category": "counterexample",
       "statement": "The app URL check misses loopback forms such as `localhost.`, other 127/8 addresses, [::1], IPv4-mapped IPv6 and 0.0.0.0.",
       "sourceFile": "electron/links.cjs",
-      "testFile": "",
+      "testFile": "electron/links.prop.test.mjs",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B8",
       "category": "counterexample",
       "statement": "A remembered model with a future timestamp never expires.",
       "sourceFile": "src/lib/model-memory.ts",
-      "testFile": "",
+      "testFile": "src/lib/model-memory.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B9",
       "category": "counterexample",
       "statement": "validAddresses accepts `attacker@x.com<victim@y.org>` and `foo <a@b.c`.",
       "sourceFile": "src/lib/mail.ts",
-      "testFile": "",
+      "testFile": "src/lib/mail.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "B10",
@@ -898,18 +898,18 @@
       "category": "counterexample",
       "statement": "withoutEchoedRows is not idempotent: with two identical optimistic rows, a second pass drops the survivor once the first freed its persisted match.",
       "sourceFile": "src/store/chat.ts",
-      "testFile": "",
+      "testFile": "src/store/chat.prop.test.ts",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     },
     {
       "id": "Inv-32",
       "category": "counterexample",
       "statement": "compressionBody passes a null threshold through to the profile write.",
       "sourceFile": "server/compaction.mjs",
-      "testFile": "",
+      "testFile": "server/compaction.prop.test.mjs",
       "kind": "property",
-      "status": "planned-phase-6"
+      "status": "covered"
     }
   ]
 }

@@ -335,7 +335,15 @@ const mock = http.createServer((request, response) => {
   if (url.pathname === '/api/cron/jobs') {
     const profile = url.searchParams.get('profile') || ''
     cronWrites.push({ method: request.method, profile, path: url.pathname })
-    if (request.method === 'GET') return response.end(JSON.stringify(fakeCronJobs))
+    if (request.method === 'GET') {
+      if (heldReplies.has('cron.jobs')) {
+        void heldReplies.get('cron.jobs').then(() => {
+          if (!response.writableEnded) response.end(JSON.stringify(fakeCronJobs))
+        })
+        return
+      }
+      return response.end(JSON.stringify(fakeCronJobs))
+    }
     if (request.method === 'POST') {
       let raw = ''
       request.on('data', (chunk) => { raw += chunk })
@@ -3393,9 +3401,12 @@ try {
   await notes.last().locator('.agent-note-body').getByText('Réveil en direct').waitFor()
   await notes.filter({ hasText: 'Orion messaged Nova' }).locator('.agent-note-name').filter({ hasText: 'Nova' }).last().click()
   await page.locator('[data-bot=nova].is-selected').waitFor()
+  // Opening a chat must not wait on /api/cron/jobs if the gateway HTTP side hangs (bug-8903958).
+  const releaseCronJobs = holdReplies('cron.jobs')
   await page.locator('[data-bot=orion]').click()
   await page.locator('[data-bot=orion].is-selected').waitFor()
   await page.locator('.message-assistant').getByText('Bien reçu, Nova.').waitFor()
+  releaseCronJobs()
   await page.getByRole('textbox', { name: 'Message à Orion' }).fill('Test de streaming')
   await page.getByRole('textbox', { name: 'Message à Orion' }).press('Enter')
   try {
@@ -4403,13 +4414,16 @@ try {
   // (`subagent.roster`), then the open conversation's own reads (`process.list`, `subagent.list`) and events.
   await page.locator('[data-bot=nova]').click()
   await page.locator('[data-bot=nova].is-selected').waitFor({ timeout: 3_000 })
+  for (let waited = 0; waited < 2_000 && !backgroundCalls.some((c) => c.method === 'subagent.list' && c.params.profile === 'nova'); waited += 50) {
+    await delay(50)
+  }
   backgroundCalls.length = 0
   subagentRosterByProfile.orion = [{ session_id: 'chat-orion', subagents: 1, background: 1 }, { session_id: 'cron-orion', subagents: 0, background: 1 }]
   liveStatusByProfile.orion = 'working'
   await page.locator('[data-bot=orion] .bot-row-status.is-working').waitFor({ timeout: 9_000 })
   delete liveStatusByProfile.orion
-  // The turn's end brings the read forward: no need to wait for the 15 s round.
-  await page.locator('[data-bot=orion] .bot-row-status.is-standby').getByText('En veille').waitFor({ timeout: 9_000 })
+  // The turn's end brings the read forward: no need to wait for the 15 s round (6 s poll + 5 s done phase).
+  await page.locator('[data-bot=orion] .bot-row-status.is-standby').getByText('En veille').waitFor({ timeout: 15_000 })
   const standbyTitle = await page.locator('[data-bot=orion]').getAttribute('title')
   if (standbyTitle !== '1 sous-agent · 2 processus en arrière-plan') throw new Error(`Survol du bot en veille : ${standbyTitle}`)
   await page.locator('[data-bot=orion] .live-avatar.is-standby').waitFor({ timeout: 2_000 })
@@ -4421,7 +4435,7 @@ try {
   liveStatusByProfile.orion = 'working'
   await page.locator('[data-bot=orion] .bot-row-status.is-working').waitFor({ timeout: 9_000 })
   delete liveStatusByProfile.orion
-  await page.locator('[data-bot=orion] .bot-row-status.is-standby').waitFor({ timeout: 9_000 })
+  await page.locator('[data-bot=orion] .bot-row-status.is-standby').waitFor({ timeout: 15_000 })
 
   processListBySession['chat-orion'] = [
     { session_id: 'proc_dev', command: 'npm run dev', status: 'running', started_epoch: Date.now() / 1000 - 300 },
@@ -4435,7 +4449,7 @@ try {
   await panel.getByText('Comparer les offres d’hébergement').waitFor({ timeout: 6_000 })
   await panel.locator('.subagents-counts').getByText('1 en cours').waitFor({ timeout: 2_000 })
   await panel.locator('.subagents-counts').getByText('1 processus en arrière-plan').waitFor({ timeout: 2_000 })
-  await panel.getByText('Dernier outil : Cherche sur le web').waitFor({ timeout: 2_000 })
+  await panel.getByText('Dernier outil : Cherche sur le web').waitFor({ timeout: 5_000 })
   for (const call of backgroundCalls.filter((item) => item.method === 'process.list' || item.method === 'subagent.list')) {
     if (JSON.stringify(call.params) !== JSON.stringify({ profile: 'orion', session_id: 'chat-orion' })) throw new Error(`${call.method} : ${JSON.stringify(call.params)}`)
   }

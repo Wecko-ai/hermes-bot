@@ -43,16 +43,18 @@ describe('externalUrl properties', () => {
     )
   })
 
-  it('never sends the app origin outside, on 127.0.0.1 or localhost', () => {
-    // Guards Inv. 11 / dc7c53b: pages of the app's own server stay in the window.
-    // Known counterexample B7 (Phase 6) excluded: `localhost.`, other 127/8, [::1], mapped IPv6, 0.0.0.0 are not generated.
-    const hosts = fc.constantFrom('127.0.0.1', 'localhost', 'LOCALHOST')
+  it('never sends the app origin outside, on any loopback host', () => {
+    // Guards Inv. 11 / dc7c53b / B7: pages of the app's own server stay in the window across all loopback forms.
+    const hosts = fc.constantFrom(
+      '127.0.0.1', '127.0.0.2', '127.255.0.1', 'localhost', 'LOCALHOST', 'localhost.', 'LOCALHOST.',
+      '[::1]', '[::]', '0.0.0.0', '[::ffff:127.0.0.1]', '[::ffff:7f00:1]', '[::ffff:7f01:203]',
+    )
     const path = fc.constantFrom('', '/', '/api/media?path=x', '/a/b#c')
     fc.assert(
       fc.property(pad, hosts, path, (a, host, p) => {
         expect(externalUrl(`${a}http://${host}:4330${p}`, APP)).toBeNull()
-        expect(externalUrl(`${a}http://localhost:4330${p}`, 'http://localhost:4330')).toBeNull()
-        expect(externalUrl(`${a}http://127.0.0.1:4330${p}`, 'http://localhost:4330')).toBeNull()
+        expect(externalUrl(`${a}http://${host}:4330${p}`, 'http://localhost:4330')).toBeNull()
+        expect(externalUrl(`${a}http://${host}:4330${p}`, 'http://[::1]:4330')).toBeNull()
       }),
       propParams(),
     )
