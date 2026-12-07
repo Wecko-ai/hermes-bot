@@ -497,15 +497,12 @@ if (!app.requestSingleInstanceLock()) {
     dictationGate = createDictationGate()
     // An agreement an earlier build kept on disk is never read. Remove the leftover.
     fs.rmSync(path.join(app.getPath('userData'), 'dictation-consent.json'), { force: true })
-    // Launch gateway probe/tunnel and embedded server in parallel; never load ORIGIN before startServer confirms port ownership.
-    const hermesPromise = ensureHermes().then(
-      () => { performance.mark('hermes-ready') },
-      (error) => { console.error('[startup] ensureHermes failed:', error instanceof Error ? error.message : 'failed') },
-    )
+    // Launch gateway probe/tunnel, embedded server, and window shell in parallel; wait for both readiness checks before loading ORIGIN.
+    const hermesPromise = ensureHermes().then(() => { performance.mark('hermes-ready') })
     const serverPromise = startServer().then(() => { performance.mark('server-ready') })
     createWindowShell()
     performance.mark('window-ready')
-    await serverPromise
+    await Promise.all([hermesPromise, serverPromise])
     serverReady = true
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.once('ready-to-show', () => {
@@ -516,11 +513,11 @@ if (!app.requestSingleInstanceLock()) {
     }
     reportPushWindow()
     performance.mark('window-loaded')
+    const hermesMs = Math.round(performance.measure('hermes', 'startup-start', 'hermes-ready').duration)
     const serverMs = Math.round(performance.measure('server', 'startup-start', 'server-ready').duration)
     const windowMs = Math.round(performance.measure('window', 'startup-start', 'window-ready').duration)
     const loadedMs = Math.round(performance.measure('loaded', 'startup-start', 'window-loaded').duration)
-    console.info(`[startup] window=${windowMs}ms server=${serverMs}ms loaded=${loadedMs}ms`)
-    void hermesPromise
+    console.info(`[startup] window=${windowMs}ms server=${serverMs}ms hermes=${hermesMs}ms loaded=${loadedMs}ms`)
     if (pendingSecondInstance) {
       pendingSecondInstance = false
       showMainWindow()
